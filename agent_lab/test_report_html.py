@@ -1,0 +1,33 @@
+import unittest
+
+from agent_lab.report_html import render_report
+
+
+class HtmlReportTests(unittest.TestCase):
+    def test_model_report_escapes_untrusted_values(self):
+        report = {
+            "mode": "local", "model": "<script>alert(1)</script>", "case_count": 1,
+            "success_rate": 1, "first_pass_success_rate": 1, "exact_match_rate": 1,
+            "issue_precision": 1, "issue_recall": 1, "retry_count": 0,
+            "tool_execution_mode": "orchestrator", "latency_ms": {"median": 1000, "p95": 1000},
+            "cases": [{"case": "<bad>", "status": "succeeded", "exact_match": True,
+                       "expected": [], "predicted": [], "latency_ms": 1000}],
+        }
+        output = render_report(report)
+        self.assertIn("&lt;script&gt;", output)
+        self.assertIn("&lt;bad&gt;", output)
+        self.assertNotIn("<script>alert(1)</script>", output)
+        self.assertIn("工具由程序编排", output)
+
+    def test_offline_report_has_checks(self):
+        report = {"passed_checks": 1, "checks": 1, "pass_rate": 1,
+                  "issue_precision": 1, "issue_recall": 1, "task_completion_rate": 1,
+                  "latency_ms": {"p95": 1}, "results": [{"case": "clean",
+                  "passed": {"task_state": True}, "actual_issues": []}]}
+        output = render_report(report)
+        self.assertIn("确定性离线评测报告", output)
+        self.assertIn("task_state", output)
+
+
+if __name__ == "__main__":
+    unittest.main()

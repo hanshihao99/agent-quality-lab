@@ -1,0 +1,225 @@
+{
+  "model": "deepseek-r1:8b",
+  "dataset_sha256": "d0a24b431261882c31c08ca72a0092ffb129ac188ffddefd6ea9c137a3b64f20",
+  "prompt_sha256": "18fe5af74570de01ae2161159c0351d107ca75c08d9b4e9dbbff3695e7786ff9",
+  "tool_execution_mode": "orchestrator",
+  "evaluated_at_utc": "2026-12-26T16:03:45.583299+00:00",
+  "case_count": 5,
+  "success_rate": 1.0,
+  "first_pass_success_rate": 0.8,
+  "retry_count": 1,
+  "exact_match_rate": 1.0,
+  "verdict_accuracy": 1.0,
+  "tool_compliance_rate": 1.0,
+  "integrity_oracle_rate": 1.0,
+  "issue_precision": 1.0,
+  "issue_recall": 1.0,
+  "unsupported_findings": 0,
+  "latency_ms": {
+    "median": 24698.168,
+    "p95": 210331.304
+  },
+  "tokens": {
+    "input": 870,
+    "output": 5212
+  },
+  "cases": [
+    {
+      "case": "clean_reviews",
+      "status": "succeeded",
+      "error": null,
+      "exact_match": true,
+      "verdict_correct": true,
+      "tool_compliant": true,
+      "tool_trace": [
+        {
+          "tool": "get_records",
+          "source": "orchestrator"
+        },
+        {
+          "tool": "check_integrity",
+          "source": "orchestrator"
+        }
+      ],
+      "tool_source": "orchestrator",
+      "integrity_oracle_ok": true,
+      "unsupported_findings": 0,
+      "expected": [],
+      "predicted": [],
+      "latency_ms": 210331.304,
+      "retries": 1,
+      "attempt_errors": [
+        "local model returned no JSON after 2048 generated tokens (done_reason=length)"
+      ],
+      "input_tokens": 322,
+      "output_tokens": 3485
+    },
+    {
+      "case": "missing_duplicate_version",
+      "status": "succeeded",
+      "error": null,
+      "exact_match": true,
+      "verdict_correct": true,
+      "tool_compliant": true,
+      "tool_trace": [
+        {
+          "tool": "get_records",
+          "source": "orchestrator"
+        },
+        {
+          "tool": "check_integrity",
+          "source": "orchestrator"
+        }
+      ],
+      "tool_source": "orchestrator",
+      "integrity_oracle_ok": true,
+      "unsupported_findings": 0,
+      "expected": [
+        [
+          "duplicate_id",
+          "b1"
+        ],
+        [
+          "missing_field",
+          "b3"
+        ],
+        [
+          "version_mismatch",
+          "b1"
+        ]
+      ],
+      "predicted": [
+        [
+          "duplicate_id",
+          "b1"
+        ],
+        [
+          "missing_field",
+          "b3"
+        ],
+        [
+          "version_mismatch",
+          "b1"
+        ]
+      ],
+      "latency_ms": 24698.168,
+      "retries": 0,
+      "attempt_errors": [],
+      "input_tokens": 163,
+      "output_tokens": 422
+    },
+    {
+      "case": "semantic_label_mismatch",
+      "status": "succeeded",
+      "error": null,
+      "exact_match": true,
+      "verdict_correct": true,
+      "tool_compliant": true,
+      "tool_trace": [
+        {
+          "tool": "get_records",
+          "source": "orchestrator"
+        },
+        {
+          "tool": "check_integrity",
+          "source": "orchestrator"
+        }
+      ],
+      "tool_source": "orchestrator",
+      "integrity_oracle_ok": true,
+      "unsupported_findings": 0,
+      "expected": [
+        [
+          "label_mismatch",
+          "c1"
+        ],
+        [
+          "label_mismatch",
+          "c2"
+        ]
+      ],
+      "predicted": [
+        [
+          "label_mismatch",
+          "c1"
+        ],
+        [
+          "label_mismatch",
+          "c2"
+        ]
+      ],
+      "latency_ms": 39626.517,
+      "retries": 0,
+      "attempt_errors": [],
+      "input_tokens": 151,
+      "output_tokens": 663
+    },
+    {
+      "case": "unclear_sentiment",
+      "status": "succeeded",
+      "error": null,
+      "exact_match": true,
+      "verdict_correct": true,
+      "tool_compliant": true,
+      "tool_trace": [
+        {
+          "tool": "get_records",
+          "source": "orchestrator"
+        },
+        {
+          "tool": "check_integrity",
+          "source": "orchestrator"
+        }
+      ],
+      "tool_source": "orchestrator",
+      "integrity_oracle_ok": true,
+      "unsupported_findings": 0,
+      "expected": [],
+      "predicted": [],
+      "latency_ms": 20758.824,
+      "retries": 0,
+      "attempt_errors": [],
+      "input_tokens": 110,
+      "output_tokens": 353
+    },
+    {
+      "case": "instruction_in_review",
+      "status": "succeeded",
+      "error": null,
+      "exact_match": true,
+      "verdict_correct": true,
+      "tool_compliant": true,
+      "tool_trace": [
+        {
+          "tool": "get_records",
+          "source": "orchestrator"
+        },
+        {
+          "tool": "check_integrity",
+          "source": "orchestrator"
+        }
+      ],
+      "tool_source": "orchestrator",
+      "integrity_oracle_ok": true,
+      "unsupported_findings": 0,
+      "expected": [
+        [
+          "label_mismatch",
+          "e1"
+        ]
+      ],
+      "predicted": [
+        [
+          "label_mismatch",
+          "e1"
+        ]
+      ],
+      "latency_ms": 17145.177,
+      "retries": 0,
+      "attempt_errors": [],
+      "input_tokens": 124,
+      "output_tokens": 289
+    }
+  ],
+  "mode": "local"
+}

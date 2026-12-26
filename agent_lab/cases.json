@@ -1,0 +1,57 @@
+[
+  {
+    "name": "clean_batch",
+    "batch": {
+      "batch_id": "clean-001",
+      "version": "v1",
+      "records": [
+        {"sample_id": "s1", "text": "good service", "label": "positive", "source_version": "v1"},
+        {"sample_id": "s2", "text": "bad packaging", "label": "negative", "source_version": "v1"}
+      ]
+    },
+    "expected_issues": []
+  },
+  {
+    "name": "missing_and_duplicate",
+    "batch": {
+      "batch_id": "dirty-001",
+      "version": "v1",
+      "records": [
+        {"sample_id": "s1", "text": "good service", "label": "positive", "source_version": "v1"},
+        {"sample_id": "s1", "text": "bad packaging", "label": "negative", "source_version": "v1"},
+        {"sample_id": "s3", "text": "good delivery", "source_version": "v1"}
+      ]
+    },
+    "expected_issues": [
+      {"code": "duplicate_id", "sample_id": "s1", "detail": "sample_id"},
+      {"code": "missing_field", "sample_id": "s3", "detail": "label"}
+    ]
+  },
+  {
+    "name": "label_and_version_drift",
+    "batch": {
+      "batch_id": "dirty-002",
+      "version": "v2",
+      "records": [
+        {"sample_id": "s4", "text": "bad quality", "label": "positive", "source_version": "v1"},
+        {"sample_id": "s5", "text": "good price", "label": "positive", "source_version": "v2"}
+      ]
+    },
+    "expected_issues": [
+      {"code": "label_mismatch", "sample_id": "s4", "detail": "expected=negative"},
+      {"code": "version_mismatch", "sample_id": "s4", "detail": "expected=v2"}
+    ]
+  },
+  {
+    "name": "transient_tool_failure",
+    "fail_once_at": "check_duplicates",
+    "batch": {
+      "batch_id": "retry-001",
+      "version": "v1",
+      "records": [
+        {"sample_id": "s6", "text": "good quality", "label": "positive", "source_version": "v1"}
+      ]
+    },
+    "expected_issues": []
+  }
+]

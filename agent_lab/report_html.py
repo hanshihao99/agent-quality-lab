@@ -1,0 +1,189 @@
+"""Render standalone HTML from a model or offline evaluation JSON report."""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+from pathlib import Path
+from typing import Any
+
+
+STYLE = """
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3f6fb; color: #17243a; line-height: 1.5; }
+  header { background: #13233d; color: white; padding: 2.5rem max(1.25rem, calc((100vw - 1100px)/2)); }
+  header h1 { margin: .15rem 0 .5rem; font-size: clamp(1.7rem, 3vw, 2.5rem); }
+  header p { margin: 0; color: #c6d7ed; }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+  h2 { font-size: 1.2rem; margin: 2rem 0 .75rem; }
+  .eyebrow { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: #80c8ff; font-weight: 700; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; }
+  .card, .panel { background: white; border: 1px solid #dfe7f1; border-radius: 12px; box-shadow: 0 2px 8px #1732510b; }
+  .card { padding: 1rem; }
+  .card span { display: block; color: #52657e; font-size: .85rem; }
+  .card strong { display: block; font-size: 1.55rem; margin-top: .2rem; font-variant-numeric: tabular-nums; }
+  .panel { padding: 1.1rem 1.25rem; margin-top: 1rem; }
+  .note { border-left: 4px solid #387ed1; background: #eaf3ff; padding: .85rem 1rem; border-radius: 6px; margin: 1.25rem 0; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: white; min-width: 760px; }
+  th, td { padding: .7rem .8rem; text-align: left; border-bottom: 1px solid #e6ecf4; vertical-align: top; }
+  th { color: #52657e; font-size: .8rem; font-weight: 700; background: #f8fafd; }
+  tr:last-child td { border-bottom: 0; }
+  .badge { display: inline-block; padding: .15rem .55rem; border-radius: 99px; font-size: .78rem; font-weight: 700; }
+  .ok { color: #126a43; background: #dbf5e8; }
+  .bad { color: #a33135; background: #ffe4e5; }
+  .bar { height: 6px; background: #dfe8f6; border-radius: 99px; margin-top: .35rem; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #397fce; border-radius: 99px; }
+  details { margin: .55rem 0; border: 1px solid #e3eaf3; border-radius: 8px; background: #fff; }
+  summary { padding: .8rem 1rem; cursor: pointer; font-weight: 650; }
+  details .body { padding: 0 1rem 1rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f7fb; padding: .75rem; border-radius: 7px; font-size: .83rem; }
+  .meta { color: #5b6e86; font-size: .8rem; overflow-wrap: anywhere; }
+  @media print { body { background: white; } header { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .card, .panel { box-shadow: none; } }
+</style>
+"""
+
+
+def esc(value: Any) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def pretty(value: Any) -> str:
+    return esc(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def badge(ok: bool, yes: str = "通过", no: str = "失败") -> str:
+    return f'<span class="badge {"ok" if ok else "bad"}">{esc(yes if ok else no)}</span>'
+
+
+def card(label: str, value: str) -> str:
+    return f'<div class="card"><span>{esc(label)}</span><strong>{esc(value)}</strong></div>'
+
+
+def percent(value: Any) -> str:
+    return f"{float(value) * 100:.0f}%"
+
+
+def model_report(report: dict[str, Any]) -> str:
+    latency = report.get("latency_ms", {})
+    cards = "".join([
+        card("最终精确匹配", percent(report["exact_match_rate"])),
+        card("首轮成功", percent(report.get("first_pass_success_rate", report["success_rate"]))),
+        card("最终成功", percent(report["success_rate"])),
+        card("问题精确率", percent(report["issue_precision"])),
+        card("问题召回率", percent(report["issue_recall"])),
+        card("延迟中位数", f"{latency.get('median', 0) / 1000:.1f} 秒"),
+        card("延迟 P95", f"{latency.get('p95', 0) / 1000:.1f} 秒"),
+        card("重试次数", str(report.get("retry_count", 0))),
+    ])
+    cases = report["cases"]
+    maximum = max((row.get("latency_ms", 0) for row in cases), default=1) or 1
+    rows = []
+    details = []
+    for row in cases:
+        elapsed = float(row.get("latency_ms", 0))
+        width = max(2, round(elapsed / maximum * 100))
+        rows.append(
+            "<tr>"
+            f"<td>{esc(row['case'])}</td>"
+            f"<td>{badge(row['status'] == 'succeeded', '成功', '失败')}</td>"
+            f"<td>{badge(bool(row['exact_match']))}</td>"
+            f"<td>{esc(row.get('retries', 0))}</td>"
+            f"<td>{elapsed / 1000:.1f} 秒<div class='bar'><i style='width:{width}%'></i></div></td>"
+            f"<td>{esc(row.get('input_tokens', 0))} / {esc(row.get('output_tokens', 0))}</td>"
+            "</tr>"
+        )
+        detail = {
+            "预期问题": row.get("expected", []),
+            "实际问题": row.get("predicted", []),
+            "首次错误": row.get("attempt_errors", []),
+            "最终错误": row.get("error"),
+            "工具轨迹": row.get("tool_trace", []),
+        }
+        details.append(
+            f"<details><summary>{esc(row['case'])} · {esc('通过' if row['exact_match'] else '需检查')}</summary>"
+            f"<div class='body'><pre>{pretty(detail)}</pre></div></details>"
+        )
+    mode = report.get("tool_execution_mode", "unknown")
+    note = (
+        "工具由程序编排执行；工具合规率不表示模型自主调用工具的能力。"
+        if mode == "orchestrator" else "工具调用由模型发起，结果由程序执行和校验。"
+    )
+    return (
+        f"<header><div class='eyebrow'>Agent Quality Lab · {esc(report.get('mode', 'unknown'))}</div>"
+        f"<h1>模型效果评测报告</h1><p>模型：{esc(report.get('model', 'unknown'))} · "
+        f"{esc(report.get('evaluated_at_utc', ''))}</p></header>"
+        "<main><h2>总体指标</h2><div class='cards'>" + cards + "</div>"
+        f"<div class='note'>{esc(note)} 样本数：{esc(report.get('case_count', len(cases)))}；"
+        f"工具执行方式：{esc(mode)}。</div>"
+        "<section class='panel'><h2>逐用例结果</h2><div class='table-wrap'><table><thead><tr>"
+        "<th>用例</th><th>任务状态</th><th>结果匹配</th><th>重试</th><th>耗时</th><th>输入 / 输出 token</th>"
+        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></section>"
+        "<h2>用例详情</h2>" + "".join(details) +
+        "<div class='panel meta'>"
+        f"数据集 SHA-256：{esc(report.get('dataset_sha256', ''))}<br>"
+        f"提示词 SHA-256：{esc(report.get('prompt_sha256', ''))}<br>"
+        f"未关联样本的问题数：{esc(report.get('unsupported_findings', 0))}"
+        "</div></main>"
+    )
+
+
+def offline_report(report: dict[str, Any]) -> str:
+    latency = report.get("latency_ms", {})
+    cards = "".join([
+        card("检查通过", f"{report['passed_checks']} / {report['checks']}"),
+        card("通过率", percent(report["pass_rate"])),
+        card("问题精确率", percent(report["issue_precision"])),
+        card("问题召回率", percent(report["issue_recall"])),
+        card("任务完成率", percent(report["task_completion_rate"])),
+        card("延迟 P95", f"{latency.get('p95', 0):.3f} ms"),
+    ])
+    details = []
+    for row in report["results"]:
+        checks = " ".join(
+            f"{esc(name)} {badge(bool(passed))}" for name, passed in row["passed"].items()
+        )
+        details.append(
+            f"<details><summary>{esc(row['case'])}</summary><div class='body'>"
+            f"<p>{checks}</p><pre>{pretty(row.get('actual_issues', []))}</pre></div></details>"
+        )
+    return (
+        "<header><div class='eyebrow'>Agent Quality Lab · offline</div>"
+        "<h1>确定性离线评测报告</h1><p>任务状态、数据质量与结果正确性</p></header>"
+        "<main><h2>总体指标</h2><div class='cards'>" + cards + "</div>"
+        "<div class='note'>这是本地确定性流程评测，不包含真实模型推理。</div>"
+        "<h2>逐用例检查</h2>" + "".join(details) + "</main>"
+    )
+
+
+def render_report(report: dict[str, Any]) -> str:
+    if "results" in report:
+        body = offline_report(report)
+    elif "cases" in report and "exact_match_rate" in report:
+        body = model_report(report)
+    else:
+        raise ValueError("unsupported report format")
+    return (
+        "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Agent Quality Lab 评测报告</title>" + STYLE + "</head><body>" + body + "</body></html>"
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Convert a JSON evaluation report to standalone HTML")
+    parser.add_argument("input", type=Path, help="JSON report path")
+    parser.add_argument("--output", "-o", type=Path, help="HTML output path; defaults to input name with .html")
+    args = parser.parse_args()
+    report = json.loads(args.input.read_text(encoding="utf-8"))
+    output = args.output or args.input.with_suffix(".html")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_report(report), encoding="utf-8")
+    print(output)
+
+
+if __name__ == "__main__":
+    main()

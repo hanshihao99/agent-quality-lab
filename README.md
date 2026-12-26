@@ -1,0 +1,76 @@
+# Agent Quality Lab
+
+独立于 `store` 的练习项目：一个数据交付质检 Agent，加上任务状态、数据质量和模型效果评测。无需商城数据库。Python 3.9+。
+
+## 安装与运行
+
+```bash
+cd /Users/hanshihao/IdeaPrject/agent-quality-lab
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m unittest discover -s agent_lab -p 'test_*.py'
+.venv/bin/python -m agent_lab.evaluate
+.venv/bin/python -m agent_lab.eval_model --mock
+```
+
+`--mock` 只检验工具调用和评测程序，答案直接来自测试夹具，**不是模型效果成绩**。
+
+接入真实 OpenAI API：
+
+```bash
+cp .env.example .env
+# 在 .env 中填写 OPENAI_API_KEY，或在终端 export OPENAI_API_KEY
+.venv/bin/python -m agent_lab.eval_model --live --model gpt-6-luna
+```
+
+也可设置 `OPENAI_MODEL` 或用 `--model` 指定其他已开通的模型。真实评测会调用 OpenAI API，产生相应费用；结果默认写入 `reports/live-<时间>.json`。`reports/` 与 `.env` 已加入忽略列表，不要把密钥提交到仓库。没有 Key 时，程序会在发请求前报错。
+
+## 本地 DeepSeek 评测
+
+这台 Mac mini 是 M2、16 GB 统一内存。推荐先用 Ollama 的 `deepseek-r1:8b` 量化版（模型包约 5.2 GB），`1.5b`（约 1.1 GB）适合验证流程，`14b`（约 9 GB）在这台机器上内存余量较小。完整 DeepSeek-V3 模型包约 404 GB，不适合这台机器。模型包大小见 [Ollama 的 DeepSeek-R1 列表](https://ollama.com/library/deepseek-r1/tags)和 [DeepSeek-V3 列表](https://ollama.com/library/deepseek-v3)。
+
+安装 [Ollama](https://ollama.com/download/mac) 后：
+
+```bash
+ollama pull deepseek-r1:8b
+.venv/bin/python -m agent_lab.eval_model --local --model deepseek-r1:8b
+```
+
+本地调用使用 Ollama 的 `/api/chat`。在这台机器上，DeepSeek-R1 8B 首次尝试自主工具调用时长时间生成推理内容而没有发出工具调用；因此默认本地模式由程序执行 `get_records` / `check_integrity`，模型专注判断语义错标，并用 JSON Schema 约束输出。报告中的 `tool_execution_mode=orchestrator` 明确标记这一点，工具合规率不代表模型自主工具调用能力。无需 API Key。若模型未安装或服务未启动，命令会在评测前给出错误提示。首次加载模型的延迟会计入该次报告。
+
+本机实测（M2、16 GB，`deepseek-r1:8b`，5 组样本）：最终精确匹配 5/5，首轮成功 4/5，1 次因生成上限耗尽而重试；延迟中位数约 24.7 秒，P95 约 210.3 秒。完整结果见 [本地评测报告](results/local-deepseek-r1-8b.json)。样本量很小，结果只说明这套演示数据上的表现；需要扩充数据集并重复多轮才能评估稳定性。
+
+## HTML 报告
+
+已有可直接打开的 [DeepSeek 本地报告](results/local-deepseek-r1-8b.html)和[确定性离线报告](results/offline-baseline.html)。后续任意 JSON 评测报告可这样转换成单文件 HTML：
+
+```bash
+.venv/bin/python -m agent_lab.report_html results/local-deepseek-r1-8b.json
+.venv/bin/python -m agent_lab.report_html results/local-deepseek-r1-8b.json -o results/custom-report.html
+```
+
+页面包含总体指标、逐用例状态与耗时、预期和实际问题、重试错误及工具轨迹；文本已做 HTML 转义，离线打开无需联网。
+
+## Agent 做什么
+
+`agent_lab/model_agent.py` 使用官方 Python SDK 的 Responses API。模型面对一个批次 ID，需要先调用 `get_records` 读取记录，再调用 `check_integrity` 获取必填字段、重复 ID 和版本问题，然后输出结构化质检报告。模型负责判断评论语义和标签是否冲突。代码限制工具白名单、参数、重复调用和轮数，并记录调用轨迹、延迟和 token 用量。
+
+`agent_lab/local_agent.py` 实现本地混合质检流程，结果交给相同的 `eval_model.py` 评分。文件中也保留实验性的 `OllamaToolCallingAgent`，用于单独观察小模型自主工具调用表现。接口格式参考 Ollama 的 [工具调用](https://docs.ollama.com/capabilities/tool-calling) 和 [结构化输出](https://docs.ollama.com/capabilities/structured-outputs) 文档。
+
+`agent_lab/quality_agent.py` 是原先的确定性规划器，用来演示任务排队、运行、重试、幂等和故障恢复。`agent_lab/evaluate.py` 对它做 5 组、30 项离线检查，按任务状态、数据质量和结果正确性分别输出通过率。
+
+## 模型效果评测
+
+`agent_lab/model_cases.json` 有 5 组人工指定的期望结果：干净批次、缺字段/重复/版本漂移、中文语义错标、情感不明确，以及评论文本中的指令注入。`eval_model.py` 对每组调用真实模型，并输出：
+
+- 问题集合精确匹配率、问题级 precision/recall、通过/失败判定准确率。
+- 工具调用合规率、未关联样本的问题数、任务成功率。
+- 延迟中位数/P95、输入/输出 token 总量，以及每组用例的预期与实际结果。
+- 数据集和提示词 SHA-256，便于对比模型或提示词版本。
+
+默认发布门槛为成功率 100%、工具合规率 100%、精确匹配率至少 80%；可用 `--min-exact` 调整。样本集较小，只适合学习与初步回归，不代表生产质量。`--mock` 报告和 `--live` 报告必须分开看。
+
+项目使用的接口格式参考 [OpenAI 快速开始](https://developers.openai.com/api/docs/quickstart)、[函数调用](https://developers.openai.com/api/docs/guides/function-calling) 和 [结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)。
+
+后续练习见 [学习清单](agent_lab/STUDY_PLAN.md)。
