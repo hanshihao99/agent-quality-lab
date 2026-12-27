@@ -25,7 +25,7 @@ DEEPSEEK_API_KEY=你的DeepSeek_API_Key
 DEEPSEEK_MODEL=deepseek-flash
 ```
 
-运行与本地 Ollama 相同的 5 组评测用例：
+运行与本地 Ollama 相同的 13 组评测用例：
 
 ```bash
 .venv/bin/python -m agent_lab.eval_model --deepseek
@@ -77,7 +77,7 @@ ollama pull deepseek-r1:8b
 
 本地调用使用 Ollama 的 `/api/chat`。在这台机器上，DeepSeek-R1 8B 首次尝试自主工具调用时长时间生成推理内容而没有发出工具调用；因此默认本地模式由程序执行 `get_records` / `check_integrity`，模型专注判断语义错标，并用 JSON Schema 约束输出。报告中的 `tool_execution_mode=orchestrator` 明确标记这一点，工具合规率不代表模型自主工具调用能力。无需 API Key。若模型未安装或服务未启动，命令会在评测前给出错误提示。首次加载模型的延迟会计入该次报告。
 
-本机实测（M2、16 GB，`deepseek-r1:8b`，5 组样本）：最终精确匹配 5/5，首轮成功 4/5，1 次因生成上限耗尽而重试；延迟中位数约 24.7 秒，P95 约 210.3 秒。完整结果见 [本地评测报告](results/local-deepseek-r1-8b.json)。样本量很小，结果只说明这套演示数据上的表现；需要扩充数据集并重复多轮才能评估稳定性。
+历史实测（M2、16 GB，`deepseek-r1:8b`，旧版 5 组样本）：最终精确匹配 5/5，首轮成功 4/5，1 次因生成上限耗尽而重试；延迟中位数约 24.7 秒，P95 约 210.3 秒。完整结果见 [本地评测报告](results/local-deepseek-r1-8b.json)。该报告对应旧版数据集，不应直接与扩充后的 13 组成绩比较。样本量仍小，需要重复多轮才能评估稳定性。
 
 ## HTML 报告
 
@@ -100,7 +100,7 @@ ollama pull deepseek-r1:8b
 
 ## 模型效果评测
 
-`agent_lab/model_cases.json` 有 5 组人工指定的期望结果：干净批次、缺字段/重复/版本漂移、中文语义错标、情感不明确，以及评论文本中的指令注入。`eval_model.py` 对每组调用真实模型，并输出：
+`agent_lab/model_cases.json` 有 13 组人工指定的期望结果：干净批次、缺字段/重复/版本漂移、正反方向的语义错标、中性描述、否定表达、混合错误，以及评论文本中的指令注入。`eval_model.py` 对每组调用真实模型，并输出：
 
 - 问题集合精确匹配率、问题级 precision/recall、通过/失败判定准确率。
 - 工具调用合规率、未关联样本的问题数、任务成功率。
@@ -108,6 +108,14 @@ ollama pull deepseek-r1:8b
 - 数据集和提示词 SHA-256，便于对比模型或提示词版本。
 
 默认发布门槛为成功率 100%、工具合规率 100%、精确匹配率至少 80%；可用 `--min-exact` 调整。样本集较小，只适合学习与初步回归，不代表生产质量。`--mock` 报告和 `--live` 报告必须分开看。
+
+问题精确率（precision）= 正确检出的问题数 / 所有检出的问题数；问题召回率（recall）= 正确检出的问题数 / 人工标注的应检出问题数。一个“问题”由问题类型和样本 ID 共同确定。`verdict_accuracy` 是每组通过/失败判定正确的比例；`exact_match_rate` 更严格，要求整组问题集合与人工预期完全一致且运行成功。若分母为零，当前程序把对应 precision 或 recall 记为 1.0；解读时应同时看用例中的正例数量。
+
+## 定时真实模型评测
+
+GitHub Actions 每周一 03:23 UTC 在 GitHub 托管的 Ubuntu runner 上安装 Ollama，默认下载并评测 `deepseek-r1:1.5b`。这是**真实模型推理**，但模型不同于本机的 `8b`，报告不能混作同一模型的历史趋势。也可在 Actions 页面手动运行 `Scheduled real model evaluation`，把模型输入设为 `deepseek-r1:8b`。定时运行不需要 API Key，也不使用本机代理。
+
+每次运行在 Actions 摘要中展示关键指标，并把 JSON、HTML 报告及 Ollama 模型清单保存为 Artifact（保留 30 天）；生成成功的报告还会按运行 ID 归档到公开的 `model-reports` 分支，供长期比较。定时任务使用 `--report-only`：即使质量指标未达门槛，仍保存报告；工作流成功仅表示评测流程完成，不表示模型质量达标。依赖下载或推理本身失败时工作流仍会报错。提交和 PR 上的原有 CI 继续运行单元测试、确定性评测和 `--mock`，不把较慢且不稳定的真实推理用作每次提交的阻断条件。
 
 项目使用的接口格式参考 [OpenAI 快速开始](https://developers.openai.com/api/docs/quickstart)、[函数调用](https://developers.openai.com/api/docs/guides/function-calling) 和 [结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)。
 

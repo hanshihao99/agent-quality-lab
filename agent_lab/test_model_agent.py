@@ -10,9 +10,9 @@ from unittest.mock import patch
 import httpx
 from openai import OpenAI
 
-from agent_lab.eval_model import MockResponses, deepseek_agent, evaluate
+from agent_lab.eval_model import MockResponses, deepseek_agent, evaluate, keys
 from agent_lab.api_proxy import OllamaProxyHandler
-from agent_lab.model_agent import ModelQualityAgent
+from agent_lab.model_agent import ModelQualityAgent, integrity_findings
 
 
 BATCH = {
@@ -168,7 +168,7 @@ class ModelAgentTests(unittest.TestCase):
         gold = {case["batch"]["batch_id"]: case["expected_issues"] for case in cases}
         client = SimpleNamespace(responses=MockResponses(gold))
         report = evaluate("mock-model", client=client, cases=cases)
-        self.assertEqual(report["case_count"], 5)
+        self.assertEqual(report["case_count"], 13)
         self.assertEqual(report["exact_match_rate"], 1.0)
         self.assertEqual(report["integrity_oracle_rate"], 1.0)
 
@@ -181,6 +181,21 @@ class ModelAgentTests(unittest.TestCase):
         report = evaluate("wrong-model", client=client, cases=cases)
         self.assertLess(report["exact_match_rate"], 1.0)
         self.assertLess(report["issue_recall"], 1.0)
+
+    def test_gold_cases_have_consistent_integrity_expectations(self):
+        from agent_lab.eval_model import DATASET, INTEGRITY_CODES
+
+        cases = json.loads(DATASET.read_text(encoding="utf-8"))
+        self.assertEqual(len({case["name"] for case in cases}), len(cases))
+        self.assertEqual(len({case["batch"]["batch_id"] for case in cases}), len(cases))
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                expected = keys(case["expected_issues"])
+                integrity = keys(integrity_findings(case["batch"]))
+                self.assertEqual({item: count for item, count in expected.items()
+                                  if item[0] in INTEGRITY_CODES}, dict(integrity))
+                sample_ids = {row.get("sample_id") for row in case["batch"]["records"]}
+                self.assertTrue(all(sample_id in sample_ids for _, sample_id in expected))
 
     def test_missing_tools_are_a_failed_run(self):
         response = SimpleNamespace(status="completed", output=[], output_text='{"verdict":"pass","summary":"ok","issues":[]}', usage=None)

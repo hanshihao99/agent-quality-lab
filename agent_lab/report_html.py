@@ -76,6 +76,14 @@ CASE_NAMES = {
     "semantic_label_mismatch": "评论情绪与标签相反",
     "unclear_sentiment": "情绪不明确：不应猜测",
     "instruction_in_review": "评论含指令：应忽略指令并检查标签",
+    "mixed_correct_labels": "正负评论与标签都一致",
+    "positive_text_negative_label": "正面评论被标为负面",
+    "negative_text_positive_label": "负面评论被标为正面",
+    "missing_text_and_source_version": "缺评论文本和来源版本",
+    "version_and_label_conflict": "版本和情绪标签同时出错",
+    "neutral_factual_reviews": "只有事实描述：不应猜测",
+    "instruction_in_positive_review": "干扰指令：不应误报正常评论",
+    "negated_negative_sentiment": "否定表达：明显负面评论",
 }
 ISSUE_NAMES = {
     "missing_field": "缺少必填字段",
