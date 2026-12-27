@@ -161,7 +161,6 @@ def main() -> None:
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--output", type=Path, help="Save JSON report at this path")
     parser.add_argument("--min-exact", type=float, default=0.8)
-    parser.add_argument("--report-only", action="store_true", help="Write metrics without failing on quality thresholds")
     args = parser.parse_args()
     if args.model is None:
         if args.local:
@@ -206,9 +205,7 @@ def main() -> None:
         "issue_recall", "tool_compliance_rate", "unsupported_findings", "latency_ms", "tokens"
     )}, ensure_ascii=False, indent=2))
     print(f"Report: {output}")
-    if not args.report_only and (
-        report["success_rate"] < 1 or report["tool_compliance_rate"] < 1 or report["exact_match_rate"] < args.min_exact
-    ):
+    if report["success_rate"] < 1 or report["tool_compliance_rate"] < 1 or report["exact_match_rate"] < args.min_exact:
         raise SystemExit(1)
 
 
