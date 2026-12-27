@@ -49,6 +49,7 @@ def evaluate(model: str, client: Any = None, cases: list[dict] | None = None, ag
         valid_ids = {str(row.get("sample_id")) for row in case["batch"]["records"]}
         rows.append({
             "case": case["name"],
+            "input_batch": case["batch"],
             "status": run.status,
             "error": run.error,
             "exact_match": predicted == expected and run.status == "succeeded",

@@ -170,6 +170,7 @@ class ModelAgentTests(unittest.TestCase):
         client = SimpleNamespace(responses=MockResponses(gold))
         report = evaluate("mock-model", client=client, cases=cases)
         self.assertEqual(report["case_count"], 13)
+        self.assertEqual(report["cases"][0]["input_batch"], cases[0]["batch"])
         self.assertEqual(report["exact_match_rate"], 1.0)
         self.assertEqual(report["integrity_oracle_rate"], 1.0)
 

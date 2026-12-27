@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 from pathlib import Path
@@ -102,6 +103,37 @@ def issue_list(issues: list) -> str:
     return "<ul class='issue-list'>" + "".join(items) + "</ul>"
 
 
+def case_batches(report: dict[str, Any]) -> dict[str, dict]:
+    """Show inputs only when the local dataset matches the report's fingerprint."""
+    dataset = Path(__file__).parent / "model_cases.json"
+    if not report.get("dataset_sha256") or not dataset.exists():
+        return {}
+    data = dataset.read_bytes()
+    if hashlib.sha256(data).hexdigest() != report["dataset_sha256"]:
+        return {}
+    return {case["name"]: case["batch"] for case in json.loads(data)}
+
+
+def input_table(batch: dict | None) -> str:
+    if batch is None:
+        return "<p>这份报告未包含可核对的输入记录，请查看对应版本的数据集。</p>"
+    rows = []
+    for record in batch["records"]:
+        rows.append(
+            "<tr>"
+            f"<td>{esc(record.get('sample_id', '（缺失）'))}</td>"
+            f"<td>{esc(record.get('text', '（缺失）'))}</td>"
+            f"<td>{esc(record.get('label', '（缺失）'))}</td>"
+            f"<td>{esc(record.get('source_version', '（缺失）'))}</td>"
+            "</tr>"
+        )
+    return (
+        f"<p class='meta'>批次版本：{esc(batch['version'])}</p>"
+        "<div class='table-wrap'><table><thead><tr><th>样本 ID</th><th>评论文本</th>"
+        "<th>已有标签</th><th>来源版本</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+    )
+
+
 def model_report(report: dict[str, Any]) -> str:
     latency = report.get("latency_ms", {})
     cards = "".join([
@@ -115,6 +147,7 @@ def model_report(report: dict[str, Any]) -> str:
         card("重试次数", str(report.get("retry_count", 0))),
     ])
     cases = report["cases"]
+    batches = case_batches(report)
     maximum = max((row.get("latency_ms", 0) for row in cases), default=1) or 1
     rows = []
     details = []
@@ -141,7 +174,8 @@ def model_report(report: dict[str, Any]) -> str:
         details.append(
             f"<details><summary>{esc(CASE_NAMES.get(row['case'], row['case']))} · "
             f"{esc('结果符合预期' if row['exact_match'] else '结果需检查')}</summary>"
-            "<div class='body'><h3>人工预期</h3>" + issue_list(row.get("expected", [])) +
+            "<div class='body'><h3>输入记录</h3>" + input_table(row.get("input_batch") or batches.get(row["case"])) +
+            "<h3>人工预期</h3>" + issue_list(row.get("expected", [])) +
             "<h3>实际检出</h3>" + issue_list(row.get("predicted", [])) +
             f"<details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{pretty(detail)}</pre></div></details>"
             "</div></details>"
@@ -157,7 +191,8 @@ def model_report(report: dict[str, Any]) -> str:
         f"{esc(report.get('evaluated_at_utc', ''))}</p></header>"
         "<main><h2>如何阅读这份报告</h2>"
         "<p class='explain'>每组用例都有人为指定的正确答案。展开用例可对比“人工预期”和“实际检出”；"
-        "两者的问题类型及样本 ID 完全一致，且任务成功，才算精确匹配。</p>"
+        "两者的问题类型及样本 ID 完全一致，且任务成功，才算精确匹配。"
+        "“无问题”表示已检查输入记录但未发现问题，并不是输入为空。</p>"
         "<h2>总体指标</h2><div class='cards'>" + cards + "</div>"
         "<div class='panel'><strong>指标说明</strong><p>最终成功：程序完成评测请求；首轮成功：无需重试就完成。"
         "最终精确匹配：整组检出问题与人工预期完全一致。问题精确率：检出的问题中有多少是真的；"

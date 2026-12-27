@@ -1,6 +1,8 @@
 import unittest
+import hashlib
 
 from agent_lab.report_html import render_report
+from agent_lab.eval_model import DATASET
 
 
 class HtmlReportTests(unittest.TestCase):
@@ -34,6 +36,20 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("人工预期", output)
         self.assertIn("实际检出", output)
         self.assertIn("评论情绪与标签冲突 · 样本 c1", output)
+
+    def test_model_report_shows_verified_input_records(self):
+        report = {
+            "model": "local-model", "case_count": 1, "success_rate": 1,
+            "exact_match_rate": 1, "issue_precision": 1, "issue_recall": 1,
+            "latency_ms": {"median": 1000, "p95": 1000},
+            "dataset_sha256": hashlib.sha256(DATASET.read_bytes()).hexdigest(),
+            "cases": [{"case": "clean_reviews", "status": "succeeded", "exact_match": True,
+                       "expected": [], "predicted": [], "latency_ms": 1000}],
+        }
+        output = render_report(report)
+        self.assertIn("物流很快，包装完好，非常满意。", output)
+        self.assertIn("商品破损，客服也没有解决。", output)
+        self.assertIn("已检查输入记录但未发现问题", output)
 
     def test_offline_report_has_checks(self):
         report = {"passed_checks": 1, "checks": 1, "pass_rate": 1,

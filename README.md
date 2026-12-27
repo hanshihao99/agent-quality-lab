@@ -90,7 +90,7 @@ ollama pull deepseek-r1:8b
 .venv/bin/python -m agent_lab.report_html results/local-deepseek-r1-8b.json -o results/custom-report.html
 ```
 
-页面包含总体指标、逐用例状态与耗时、预期和实际问题、重试错误及工具轨迹；文本已做 HTML 转义，离线打开无需联网。
+页面包含总体指标、逐用例输入记录、预期和实际问题、状态与耗时、重试错误及工具轨迹。空问题列表表示已检查输入但没有发现问题。新生成的 JSON 报告也保存每组输入，HTML 离线打开无需联网；文本已做 HTML 转义。
 
 ## Agent 做什么
 
