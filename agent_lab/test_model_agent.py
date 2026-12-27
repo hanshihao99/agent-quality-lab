@@ -12,6 +12,7 @@ from openai import OpenAI
 
 from agent_lab.eval_model import MockResponses, deepseek_agent, evaluate, keys
 from agent_lab.api_proxy import OllamaProxyHandler
+from agent_lab.local_agent import OllamaQualityAgent
 from agent_lab.model_agent import ModelQualityAgent, integrity_findings
 
 
@@ -174,6 +175,8 @@ class ModelAgentTests(unittest.TestCase):
         mixed = next(row for row in report["cases"] if row["case"] == "version_and_label_conflict")
         self.assertEqual(mixed["rule_findings"], [["version_mismatch", "j1"]])
         self.assertEqual(mixed["model_findings"], [["label_mismatch", "j1"]])
+        self.assertEqual(len(mixed["issue_evidence"]), 2)
+        self.assertEqual({item["source"] for item in mixed["issue_evidence"]}, {"model"})
         self.assertEqual(report["exact_match_rate"], 1.0)
         self.assertEqual(report["integrity_oracle_rate"], 1.0)
 
@@ -201,6 +204,18 @@ class ModelAgentTests(unittest.TestCase):
                                   if item[0] in INTEGRITY_CODES}, dict(integrity))
                 sample_ids = {row.get("sample_id") for row in case["batch"]["records"]}
                 self.assertTrue(all(sample_id in sample_ids for _, sample_id in expected))
+
+    def test_local_report_attributes_rule_and_model_evidence(self):
+        from agent_lab.eval_model import DATASET
+
+        case = next(case for case in json.loads(DATASET.read_text(encoding="utf-8"))
+                    if case["name"] == "version_and_label_conflict")
+        agent = OllamaQualityAgent(transport=lambda _: {
+            "message": {"content": '{"mismatched_sample_ids":["j1"]}'},
+            "prompt_eval_count": 10, "eval_count": 5,
+        })
+        row = evaluate("local-test", cases=[case], agent=agent)["cases"][0]
+        self.assertEqual({item["source"] for item in row["issue_evidence"]}, {"program_rule", "model"})
 
     def test_missing_tools_are_a_failed_run(self):
         response = SimpleNamespace(status="completed", output=[], output_text='{"verdict":"pass","summary":"ok","issues":[]}', usage=None)

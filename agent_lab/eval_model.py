@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from agent_lab.config import setting
+from agent_lab.evidence import evidence_for_issue
 from agent_lab.model_agent import ANSWER_FORMAT, FUNCTION_TOOLS, INSTRUCTIONS, ModelQualityAgent, integrity_findings
 
 
@@ -46,12 +47,19 @@ def evaluate(model: str, client: Any = None, cases: list[dict] | None = None, ag
         fn += sum((expected - predicted).values())
         expected_integrity = Counter({key: count for key, count in expected.items() if key[0] in INTEGRITY_CODES})
         actual_integrity = keys(integrity_findings(case["batch"]))
+        orchestrated = bool(run.trace) and all(entry.get("source") == "orchestrator" for entry in run.trace)
         valid_ids = {str(row.get("sample_id")) for row in case["batch"]["records"]}
         rows.append({
             "case": case["name"],
             "input_batch": case["batch"],
             "rule_findings": sorted([list(key) for key in actual_integrity.elements()]),
             "model_findings": sorted([list(key) for key in predicted.elements() if key[0] == "label_mismatch"]),
+            "issue_evidence": [
+                {"code": code, "sample_id": sample_id,
+                 "source": "program_rule" if orchestrated and code in INTEGRITY_CODES else "model",
+                 "evidence": evidence_for_issue(code, sample_id, case["batch"])}
+                for code, sample_id in sorted(predicted.elements())
+            ],
             "status": run.status,
             "error": run.error,
             "exact_match": predicted == expected and run.status == "succeeded",
@@ -59,9 +67,7 @@ def evaluate(model: str, client: Any = None, cases: list[dict] | None = None, ag
             "tool_compliant": {entry["tool"] for entry in run.trace} == {"get_records", "check_integrity"}
             and len(run.trace) == 2,
             "tool_trace": run.trace,
-            "tool_source": "orchestrator" if run.trace and all(
-                entry.get("source") == "orchestrator" for entry in run.trace
-            ) else "model",
+            "tool_source": "orchestrator" if orchestrated else "model",
             "integrity_oracle_ok": actual_integrity == expected_integrity,
             "unsupported_findings": sum(count for (code, sid), count in predicted.items() if sid not in valid_ids),
             "expected": sorted([list(key) for key in expected.elements()]),

@@ -72,12 +72,31 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("模型语义判断", output)
         self.assertIn("来源版本不一致 · 样本 j1", output)
         self.assertIn("评论情绪与标签冲突 · 样本 j1", output)
+        self.assertIn("批次版本是“v2”", output)
+        self.assertIn("评论原文：“坏了”", output)
         self.assertIn(">正面</td>", output)
         self.assertIn(">负面</td>", output)
         self.assertNotIn("label_mismatch", output)
         self.assertNotIn("version_mismatch", output)
         self.assertNotIn("positive", output)
         self.assertNotIn("negative", output)
+
+    def test_review_text_is_escaped_in_issue_evidence(self):
+        report = {
+            "model": "local-model", "case_count": 1, "success_rate": 1,
+            "exact_match_rate": 1, "issue_precision": 1, "issue_recall": 1,
+            "tool_execution_mode": "orchestrator",
+            "latency_ms": {"median": 1000, "p95": 1000},
+            "cases": [{"case": "sample", "status": "succeeded", "exact_match": True,
+                       "expected": [["label_mismatch", "x"]],
+                       "predicted": [["label_mismatch", "x"]],
+                       "input_batch": {"version": "v1", "records": [{"sample_id": "x",
+                           "text": "<script>alert(1)</script>", "label": "positive",
+                           "source_version": "v1"}]}, "latency_ms": 1000}],
+        }
+        output = render_report(report)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", output)
+        self.assertNotIn("<script>alert(1)</script>", output)
 
     def test_offline_report_has_checks(self):
         report = {"passed_checks": 1, "checks": 1, "pass_rate": 1,

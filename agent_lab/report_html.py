@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from agent_lab.evidence import evidence_for_issue
+
 
 STYLE = """
 <style>
@@ -121,6 +123,22 @@ def issue_list(issues: list) -> str:
     return "<ul class='issue-list'>" + "".join(items) + "</ul>"
 
 
+def issue_list_with_evidence(issues: list, batch: dict | None, saved: list[dict]) -> str:
+    if not issues:
+        return "<p>无问题</p>"
+    items = []
+    for code, sample_id in issues:
+        evidence = next(
+            (item["evidence"] for item in saved if item["code"] == code and item["sample_id"] == sample_id),
+            None,
+        ) or evidence_for_issue(code, sample_id, batch)
+        items.append(
+            f"<li><strong>{esc(ISSUE_NAMES.get(code, code))} · 样本 {esc(sample_id)}</strong>"
+            f"<p class='explain'>{esc(evidence)}</p></li>"
+        )
+    return "<ul class='issue-list'>" + "".join(items) + "</ul>"
+
+
 def separate_findings(row: dict, mode: str) -> tuple[list | None, list | None]:
     rules = row.get("rule_findings")
     model = row.get("model_findings")
@@ -182,6 +200,8 @@ def model_report(report: dict[str, Any]) -> str:
     mode = report.get("tool_execution_mode", "unknown")
     for row in cases:
         elapsed = float(row.get("latency_ms", 0))
+        batch = row.get("input_batch") or batches.get(row["case"])
+        saved_evidence = row.get("issue_evidence", [])
         width = max(2, round(elapsed / maximum * 100))
         rows.append(
             "<tr>"
@@ -198,17 +218,24 @@ def model_report(report: dict[str, Any]) -> str:
             "实际问题": issue_descriptions(row.get("predicted", [])),
             "程序规则结果": issue_descriptions(row.get("rule_findings")),
             "模型语义结果": issue_descriptions(row.get("model_findings")),
+            "判断依据": [
+                f"{ISSUE_NAMES.get(code, code)}（样本 {sample_id}）："
+                + (next((item["evidence"] for item in saved_evidence
+                         if item["code"] == code and item["sample_id"] == sample_id), None)
+                   or evidence_for_issue(code, sample_id, batch))
+                for code, sample_id in row.get("predicted", [])
+            ],
             "首次错误": row.get("attempt_errors", []),
             "最终错误": row.get("error"),
             "工具轨迹": row.get("tool_trace", []),
         }
         rules, model = separate_findings(row, mode)
-        rule_html = issue_list(rules) if rules is not None else "<p>旧报告未单独记录</p>"
-        model_html = issue_list(model) if model is not None else "<p>旧报告未单独记录</p>"
+        rule_html = issue_list_with_evidence(rules, batch, saved_evidence) if rules is not None else "<p>旧报告未单独记录</p>"
+        model_html = issue_list_with_evidence(model, batch, saved_evidence) if model is not None else "<p>旧报告未单独记录</p>"
         details.append(
             f"<details><summary>{esc(CASE_NAMES.get(row['case'], row['case']))} · "
             f"{esc('结果符合预期' if row['exact_match'] else '结果需检查')}</summary>"
-            "<div class='body'><h3>输入记录</h3>" + input_table(row.get("input_batch") or batches.get(row["case"])) +
+            "<div class='body'><h3>输入记录</h3>" + input_table(batch) +
             "<h3>人工预期</h3>" + issue_list(row.get("expected", [])) +
             "<h3>程序规则检查</h3><p class='explain'>代码按固定条件检查缺字段、重复 ID 和来源版本。</p>" + rule_html +
             "<h3>模型语义判断</h3><p class='explain'>模型判断评论情绪是否与已有标签明显冲突。</p>" + model_html +
