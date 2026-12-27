@@ -70,6 +70,22 @@ class OllamaAgentTests(unittest.TestCase):
         self.assertEqual(result.retries, 1)
         self.assertEqual(result.output_tokens, 2078)
         self.assertEqual(len(result.attempt_errors), 1)
+        self.assertEqual([call["options"]["num_predict"] for call in calls], [1536, 2048])
+
+    def test_hybrid_retries_invalid_json_and_rejects_unknown_ids(self):
+        calls = []
+
+        def transport(payload):
+            calls.append(payload)
+            if len(calls) == 1:
+                return {"message": {"content": "not json"}, "eval_count": 20}
+            return {"message": {"content": '{"mismatched_sample_ids":["unknown"]}'}, "eval_count": 20}
+
+        result = OllamaQualityAgent(transport=transport).run(BATCH)
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.retries, 1)
+        self.assertEqual(len(result.attempt_errors), 2)
+        self.assertIn("unknown sample IDs", result.error)
 
 
 if __name__ == "__main__":

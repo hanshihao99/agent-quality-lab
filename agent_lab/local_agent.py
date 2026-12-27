@@ -118,6 +118,7 @@ LOCAL_ANSWER_SCHEMA = {
     "required": ["mismatched_sample_ids"],
     "additionalProperties": False,
 }
+LOCAL_TOKEN_LIMITS = (1536, 2048)
 
 
 class OllamaQualityAgent(OllamaToolCallingAgent):
@@ -135,8 +136,9 @@ class OllamaQualityAgent(OllamaToolCallingAgent):
                 {"tool": "get_records", "source": "orchestrator"},
                 {"tool": "check_integrity", "source": "orchestrator"},
             ]
-            content = ""
-            for attempt in range(2):
+            ids = None
+            valid_ids = {str(row.get("sample_id")) for row in batch["records"]}
+            for attempt, token_limit in enumerate(LOCAL_TOKEN_LIMITS):
                 instruction = LOCAL_INSTRUCTIONS
                 if attempt:
                     instruction += " 这次请立即给出结果。明确正负情绪与标签一致，或只陈述事实时，返回空数组。"
@@ -149,29 +151,32 @@ class OllamaQualityAgent(OllamaToolCallingAgent):
                     "stream": False,
                     "think": False,
                     "format": LOCAL_ANSWER_SCHEMA,
-                    "options": {"temperature": 0, "num_predict": 2048},
+                    "options": {"temperature": 0, "num_predict": token_limit},
                 }
                 response = self.transport(payload)
                 result.input_tokens += response.get("prompt_eval_count", 0)
                 result.output_tokens += response.get("eval_count", 0)
-                content = response["message"].get("content", "")
-                if content:
+                content = (response["message"].get("content") or "").strip()
+                try:
+                    if not content:
+                        raise ValueError(
+                            f"local model returned no JSON after {response.get('eval_count', 0)} generated tokens "
+                            f"(done_reason={response.get('done_reason', 'unknown')})"
+                        )
+                    answer = json.loads(content)
+                    if not isinstance(answer, dict):
+                        raise ValueError("invalid local model answer")
+                    ids = answer.get("mismatched_sample_ids")
+                    if not isinstance(ids, list) or not all(isinstance(sid, str) for sid in ids):
+                        raise ValueError("invalid local model answer")
+                    if len(ids) != len(set(ids)) or not set(ids) <= valid_ids:
+                        raise ValueError("local model returned duplicate or unknown sample IDs")
                     break
-                error = (
-                    f"local model returned no JSON after {response.get('eval_count', 0)} generated tokens "
-                    f"(done_reason={response.get('done_reason', 'unknown')})"
-                )
-                result.attempt_errors.append(error)
-                if attempt == 0 and response.get("done_reason") == "length":
-                    result.retries = 1
-                    continue
-                raise ValueError(error)
-            if not content:
-                raise ValueError(result.attempt_errors[-1])
-            answer = json.loads(content)
-            ids = answer.get("mismatched_sample_ids")
-            if not isinstance(ids, list) or not all(isinstance(sid, str) for sid in ids):
-                raise ValueError("invalid local model answer")
+                except (ValueError, TypeError) as exc:
+                    result.attempt_errors.append(str(exc))
+                    if attempt + 1 == len(LOCAL_TOKEN_LIMITS):
+                        raise
+                    result.retries += 1
             result.issues = integrity + [
                 {"code": "label_mismatch", "sample_id": sid, "detail": "semantic_conflict"}
                 for sid in ids

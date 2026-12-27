@@ -125,12 +125,13 @@ def deepseek_agent(model: str, api_key: str, base_url: str = "https://api.deepse
         from agent_lab.local_agent import OllamaQualityAgent
 
         def transport(payload: dict) -> dict:
+            token_limit = payload["options"]["num_predict"]
             response = client.responses.create(
                 model=model,
                 instructions=payload["messages"][0]["content"],
                 input=[payload["messages"][1]],
                 text={"format": {"type": "json_schema", "name": "local_quality", "schema": payload["format"]}},
-                max_output_tokens=2048,
+                max_output_tokens=token_limit,
                 extra_body={"think": False},
                 store=False,
             )
@@ -141,7 +142,7 @@ def deepseek_agent(model: str, api_key: str, base_url: str = "https://api.deepse
                 "prompt_eval_count": getattr(usage, "input_tokens", 0) or 0,
                 "eval_count": output_tokens,
                 "done_reason": "length" if response.status == "incomplete" or
-                (not response.output_text and output_tokens >= 2048) else "stop",
+                (not response.output_text and output_tokens >= token_limit) else "stop",
             }
 
         return OllamaQualityAgent(model=model, transport=transport)

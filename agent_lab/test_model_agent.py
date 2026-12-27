@@ -126,6 +126,7 @@ class ModelAgentTests(unittest.TestCase):
         self.assertTrue(all(item["source"] == "orchestrator" for item in run.trace))
         self.assertEqual(len(requests), 1)
         self.assertEqual(requests[0]["text"]["format"]["type"], "json_schema")
+        self.assertEqual(requests[0]["max_output_tokens"], 1536)
         self.assertNotIn("tools", requests[0])
 
     def test_official_sdk_sends_tool_outputs_to_responses_api(self):
