@@ -112,7 +112,7 @@ class ModelAgentTests(unittest.TestCase):
                 "id": "resp_local", "object": "response", "created_at": 1,
                 "model": "deepseek-r1:8b", "status": "completed",
                 "output": [{"id": "msg_local", "type": "message", "role": "assistant", "status": "completed",
-                            "content": [{"type": "output_text", "text": '{"mismatched_sample_ids":[]}',
+                            "content": [{"type": "output_text", "text": '{"mismatches":[]}',
                                          "annotations": []}]}],
                 "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
             })
@@ -211,11 +211,13 @@ class ModelAgentTests(unittest.TestCase):
         case = next(case for case in json.loads(DATASET.read_text(encoding="utf-8"))
                     if case["name"] == "version_and_label_conflict")
         agent = OllamaQualityAgent(transport=lambda _: {
-            "message": {"content": '{"mismatched_sample_ids":["j1"]}'},
+            "message": {"content": '{"mismatches":[{"sample_id":"j1","reason":"评论称无法使用，与正面标签矛盾"}]}'},
             "prompt_eval_count": 10, "eval_count": 5,
         })
         row = evaluate("local-test", cases=[case], agent=agent)["cases"][0]
         self.assertEqual({item["source"] for item in row["issue_evidence"]}, {"program_rule", "model"})
+        semantic = next(item for item in row["issue_evidence"] if item["code"] == "label_mismatch")
+        self.assertEqual(semantic["model_reason"], "评论称无法使用，与正面标签矛盾")
 
     def test_missing_tools_are_a_failed_run(self):
         response = SimpleNamespace(status="completed", output=[], output_text='{"verdict":"pass","summary":"ok","issues":[]}', usage=None)

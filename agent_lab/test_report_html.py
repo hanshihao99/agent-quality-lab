@@ -90,6 +90,9 @@ class HtmlReportTests(unittest.TestCase):
             "cases": [{"case": "sample", "status": "succeeded", "exact_match": True,
                        "expected": [["label_mismatch", "x"]],
                        "predicted": [["label_mismatch", "x"]],
+                       "issue_evidence": [{"code": "label_mismatch", "sample_id": "x",
+                                           "evidence": "评论原文：<script>alert(1)</script>",
+                                           "model_reason": "<b>负面评论</b>与positive标签矛盾"}],
                        "input_batch": {"version": "v1", "records": [{"sample_id": "x",
                            "text": "<script>alert(1)</script>", "label": "positive",
                            "source_version": "v1"}]}, "latency_ms": 1000}],
@@ -97,6 +100,9 @@ class HtmlReportTests(unittest.TestCase):
         output = render_report(report)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", output)
         self.assertNotIn("<script>alert(1)</script>", output)
+        self.assertIn("模型给出的理由：&lt;b&gt;负面评论&lt;/b&gt;与正面标签矛盾", output)
+        self.assertNotIn("<b>负面评论</b>", output)
+        self.assertNotIn("positive", output)
 
     def test_offline_report_has_checks(self):
         report = {"passed_checks": 1, "checks": 1, "pass_rate": 1,

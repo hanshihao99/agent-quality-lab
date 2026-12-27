@@ -48,12 +48,13 @@ class OllamaAgentTests(unittest.TestCase):
         def transport(payload):
             self.assertIn("format", payload)
             self.assertNotIn("tools", payload)
-            return {"message": {"content": '{"mismatched_sample_ids":["x"]}'},
+            return {"message": {"content": '{"mismatches":[{"sample_id":"x","reason":"评论说服务很差，却标为正面"}]}'},
                     "prompt_eval_count": 12, "eval_count": 8}
 
         result = OllamaQualityAgent(transport=transport).run(dirty)
         self.assertEqual(result.status, "succeeded", result.error)
         self.assertEqual({x["code"] for x in result.issues}, {"version_mismatch", "label_mismatch"})
+        self.assertEqual(result.model_reasons["x"], "评论说服务很差，却标为正面")
         self.assertTrue(all(x["source"] == "orchestrator" for x in result.trace))
 
     def test_hybrid_retries_empty_length_limited_output_once(self):
@@ -63,7 +64,7 @@ class OllamaAgentTests(unittest.TestCase):
             calls.append(payload)
             if len(calls) == 1:
                 return {"message": {"content": ""}, "done_reason": "length", "eval_count": 2048}
-            return {"message": {"content": '{"mismatched_sample_ids":[]}'}, "eval_count": 30}
+            return {"message": {"content": '{"mismatches":[]}'}, "eval_count": 30}
 
         result = OllamaQualityAgent(transport=transport).run(BATCH)
         self.assertEqual(result.status, "succeeded", result.error)
@@ -79,13 +80,22 @@ class OllamaAgentTests(unittest.TestCase):
             calls.append(payload)
             if len(calls) == 1:
                 return {"message": {"content": "not json"}, "eval_count": 20}
-            return {"message": {"content": '{"mismatched_sample_ids":["unknown"]}'}, "eval_count": 20}
+            return {"message": {"content": '{"mismatches":[{"sample_id":"unknown","reason":"理由"}]}'}, "eval_count": 20}
 
         result = OllamaQualityAgent(transport=transport).run(BATCH)
         self.assertEqual(result.status, "failed")
         self.assertEqual(result.retries, 1)
         self.assertEqual(len(result.attempt_errors), 2)
         self.assertIn("unknown sample IDs", result.error)
+
+    def test_hybrid_rejects_blank_reason(self):
+        agent = OllamaQualityAgent(transport=lambda _: {
+            "message": {"content": '{"mismatches":[{"sample_id":"a","reason":"  "}]}'},
+        })
+        result = agent.run(BATCH)
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.retries, 1)
+        self.assertIn("invalid local model answer", result.error)
 
 
 if __name__ == "__main__":

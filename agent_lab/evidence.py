@@ -47,5 +47,5 @@ def evidence_for_issue(code: str, sample_id: str, batch: dict | None) -> str:
             f"评论原文：“{row.get('text') or '（缺失）'}”；已有标签：“{LABEL_NAMES.get(row.get('label'), row.get('label') or '（缺失）')}”"
             for row in records
         ]
-        return "；".join(observations) + "。该样本被列为情绪标签冲突；报告未记录逐字判断理由。"
+        return "；".join(observations) + "。"
     return "请结合输入记录复核这个问题。"

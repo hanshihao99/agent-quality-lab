@@ -74,6 +74,7 @@ class ModelRun:
     status: str = "queued"
     verdict: str | None = None
     issues: list[dict[str, str]] = field(default_factory=list)
+    model_reasons: dict[str, str] = field(default_factory=dict)
     trace: list[dict[str, Any]] = field(default_factory=list)
     error: str | None = None
     retries: int = 0

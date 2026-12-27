@@ -18,7 +18,7 @@ class EvidenceTests(unittest.TestCase):
         semantic = evidence_for_issue("label_mismatch", "j1", batch)
         self.assertIn("收到的是坏的", semantic)
         self.assertIn("已有标签：“正面”", semantic)
-        self.assertIn("未记录逐字判断理由", semantic)
+        self.assertNotIn("模型理由", semantic)
 
 
 if __name__ == "__main__":

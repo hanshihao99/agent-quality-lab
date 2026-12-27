@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import html
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +56,11 @@ STYLE = """
 
 def esc(value: Any) -> str:
     return html.escape(str(value), quote=True)
+
+
+def display_model_reason(value: str) -> str:
+    return re.sub(r"(?<![A-Za-z])(?:positive|negative)(?![A-Za-z])",
+                  lambda match: LABEL_NAMES[match.group().lower()], value, flags=re.IGNORECASE)
 
 
 def pretty(value: Any) -> str:
@@ -128,13 +134,19 @@ def issue_list_with_evidence(issues: list, batch: dict | None, saved: list[dict]
         return "<p>无问题</p>"
     items = []
     for code, sample_id in issues:
-        evidence = next(
-            (item["evidence"] for item in saved if item["code"] == code and item["sample_id"] == sample_id),
-            None,
-        ) or evidence_for_issue(code, sample_id, batch)
+        saved_item = next(
+            (item for item in saved if item["code"] == code and item["sample_id"] == sample_id),
+            {},
+        )
+        evidence = saved_item.get("evidence") or evidence_for_issue(code, sample_id, batch)
+        reason = (
+            f"<p class='explain'>模型给出的理由：{esc(display_model_reason(saved_item['model_reason']))}</p>"
+            if code == "label_mismatch" and saved_item.get("model_reason")
+            else ("<p class='explain'>本次评测未记录模型理由。</p>" if code == "label_mismatch" else "")
+        )
         items.append(
             f"<li><strong>{esc(ISSUE_NAMES.get(code, code))} · 样本 {esc(sample_id)}</strong>"
-            f"<p class='explain'>{esc(evidence)}</p></li>"
+            f"<p class='explain'>输入证据：{esc(evidence)}</p>{reason}</li>"
         )
     return "<ul class='issue-list'>" + "".join(items) + "</ul>"
 
@@ -224,6 +236,10 @@ def model_report(report: dict[str, Any]) -> str:
                          if item["code"] == code and item["sample_id"] == sample_id), None)
                    or evidence_for_issue(code, sample_id, batch))
                 for code, sample_id in row.get("predicted", [])
+            ],
+            "模型给出的理由": [
+                f"样本 {item['sample_id']}：{display_model_reason(item['model_reason'])}"
+                for item in saved_evidence if item.get("code") == "label_mismatch" and item.get("model_reason")
             ],
             "首次错误": row.get("attempt_errors", []),
             "最终错误": row.get("error"),

@@ -75,11 +75,27 @@ ollama pull deepseek-r1:8b
 .venv/bin/python -m agent_lab.eval_model --local --model deepseek-r1:8b
 ```
 
+如果新项目只需要直接调用本地模型，可向 Ollama 发送 HTTP 请求：
+
+```bash
+curl http://127.0.0.1:11434/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "deepseek-r1:8b",
+    "messages": [{"role": "user", "content": "这条评论表达了什么情绪：产品正常送达。"}],
+    "stream": false
+  }'
+```
+
+回答在响应的 `message.content` 中。这里的入参是 Ollama 的对话格式，不是本项目的完整质检批次；程序规则检查、人工预期对比和报告生成由 `eval_model --local` 执行。若使用本项目的带 Key 代理，则向 `http://127.0.0.1:8765/v1/responses` 发送 `Authorization: Bearer <本地Key>`，请求体使用 Responses 格式的 `model` 与 `input` 字段；代理只转发模型请求，不提供批次评测接口。
+
 本地调用使用 Ollama 的 `/api/chat`。在这台机器上，DeepSeek-R1 8B 首次尝试自主工具调用时长时间生成推理内容而没有发出工具调用；因此默认本地模式由程序执行 `get_records` / `check_integrity`，模型专注判断语义错标，并用 JSON Schema 约束输出。报告中的 `tool_execution_mode=orchestrator` 明确标记这一点，工具合规率不代表模型自主工具调用能力。无需 API Key。若模型未安装或服务未启动，命令会在评测前给出错误提示。首次加载模型的延迟会计入该次报告。
 
 为控制无效生成的长尾，首轮最多生成 1536 token；空结果、无效 JSON 或无效样本 ID 才重试一次，重试上限为 2048 token。语义判断与人工答案不同不会触发重试。带本地 Key 的代理模式使用相同的首轮与重试上限。
 
 历史实测（M2、16 GB，`deepseek-r1:8b`，旧版 5 组样本）：最终精确匹配 5/5，首轮成功 4/5，1 次因生成上限耗尽而重试；延迟中位数约 24.7 秒，P95 约 210.3 秒。完整结果见 [本地评测报告](results/local-deepseek-r1-8b.json)。该报告对应旧版数据集，不应直接与扩充后的 13 组成绩比较。样本量仍小，需要重复多轮才能评估稳定性。
+
+最新实测（`deepseek-r1:8b`，13 组样本）：明确要求评论表达与标签相反的情绪，避免将“产品正常送达”等客观事实误判为标签冲突。单次运行 13/13 组精确匹配，问题精确率和召回率均为 100%，无重试。查看 [HTML 报告](results/local-expanded-13-neutral-fix-20261228.html)或 [JSON 数据](results/local-expanded-13-neutral-fix-20261228.json)。这是小样本的单次结果，不代表长期稳定性。
 
 ## HTML 报告
 
@@ -91,7 +107,7 @@ ollama pull deepseek-r1:8b
 ```
 
 页面包含总体指标、逐用例输入记录、人工预期、程序规则检查结果、模型语义判断结果、最终合并问题、状态与耗时、重试错误及工具轨迹。程序规则是代码按固定条件检查缺字段、重复 ID 和来源版本；模型负责评论情绪与标签是否明显冲突。空问题列表表示已检查输入但没有发现问题。新生成的 JSON 报告也分别保存规则和语义结果，HTML 离线打开无需联网；文本已做 HTML 转义。
-每条检出问题还显示可核对的判断依据：规则问题展示缺失字段、重复次数或版本比较；语义问题展示评论原文和已有标签。当前本地模型只返回错标样本 ID，不提供逐字解释，因此报告不会把展示的输入证据称作模型的解释。
+每条检出问题还显示可核对的输入证据：规则问题展示缺失字段、重复次数或版本比较；语义问题展示评论原文和已有标签。本地模型对每条语义冲突返回样本 ID 和简短判断理由，报告将模型理由与输入证据分开显示。旧报告没有保存模型理由时会注明未记录。
 HTML 将 `positive` / `negative` 和已知问题类型显示为中文；JSON 保留原始代码值，供程序对比和自动化处理。
 
 ## Agent 做什么

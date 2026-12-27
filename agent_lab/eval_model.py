@@ -57,7 +57,9 @@ def evaluate(model: str, client: Any = None, cases: list[dict] | None = None, ag
             "issue_evidence": [
                 {"code": code, "sample_id": sample_id,
                  "source": "program_rule" if orchestrated and code in INTEGRITY_CODES else "model",
-                 "evidence": evidence_for_issue(code, sample_id, case["batch"])}
+                 "evidence": evidence_for_issue(code, sample_id, case["batch"]),
+                 **({"model_reason": run.model_reasons[sample_id]}
+                    if code == "label_mismatch" and sample_id in run.model_reasons else {})}
                 for code, sample_id in sorted(predicted.elements())
             ],
             "status": run.status,
