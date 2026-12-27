@@ -61,13 +61,23 @@ class HtmlReportTests(unittest.TestCase):
                        "exact_match": True, "expected": [["label_mismatch", "j1"], ["version_mismatch", "j1"]],
                        "predicted": [["label_mismatch", "j1"], ["version_mismatch", "j1"]],
                        "rule_findings": [["version_mismatch", "j1"]],
-                       "model_findings": [["label_mismatch", "j1"]], "latency_ms": 1000}],
+                       "model_findings": [["label_mismatch", "j1"]], "latency_ms": 1000,
+                       "input_batch": {"version": "v2", "records": [
+                           {"sample_id": "j1", "text": "坏了", "label": "positive", "source_version": "v1"},
+                           {"sample_id": "j2", "text": "很好", "label": "negative", "source_version": "v2"},
+                       ]}}],
         }
         output = render_report(report)
         self.assertIn("程序规则检查", output)
         self.assertIn("模型语义判断", output)
         self.assertIn("来源版本不一致 · 样本 j1", output)
         self.assertIn("评论情绪与标签冲突 · 样本 j1", output)
+        self.assertIn(">正面</td>", output)
+        self.assertIn(">负面</td>", output)
+        self.assertNotIn("label_mismatch", output)
+        self.assertNotIn("version_mismatch", output)
+        self.assertNotIn("positive", output)
+        self.assertNotIn("negative", output)
 
     def test_offline_report_has_checks(self):
         report = {"passed_checks": 1, "checks": 1, "pass_rate": 1,
@@ -76,7 +86,7 @@ class HtmlReportTests(unittest.TestCase):
                   "passed": {"task_state": True}, "actual_issues": []}]}
         output = render_report(report)
         self.assertIn("确定性离线评测报告", output)
-        self.assertIn("task_state", output)
+        self.assertIn("任务状态", output)
 
 
 if __name__ == "__main__":

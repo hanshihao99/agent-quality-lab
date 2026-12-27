@@ -31,28 +31,9 @@
   details .body { padding: 0 1rem 1rem; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f7fb; padding: .75rem; border-radius: 7px; font-size: .83rem; }
   .meta { color: #5b6e86; font-size: .8rem; overflow-wrap: anywhere; }
+  .explain { color: #52657e; margin: .3rem 0 1rem; }
+  .issue-list { margin: .35rem 0 1rem; padding-left: 1.3rem; }
+  .issue-list li { margin: .25rem 0; }
   @media print { body { background: white; } header { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .card, .panel { box-shadow: none; } }
 </style>
-</head><body><header><div class='eyebrow'>Agent Quality Lab · offline</div><h1>确定性离线评测报告</h1><p>任务状态、数据质量与结果正确性</p></header><main><h2>总体指标</h2><div class='cards'><div class="card"><span>检查通过</span><strong>30 / 30</strong></div><div class="card"><span>通过率</span><strong>100%</strong></div><div class="card"><span>问题精确率</span><strong>100%</strong></div><div class="card"><span>问题召回率</span><strong>100%</strong></div><div class="card"><span>任务完成率</span><strong>100%</strong></div><div class="card"><span>延迟 P95</span><strong>0.020 ms</strong></div></div><div class='note'>这是本地确定性流程评测，不包含真实模型推理。</div><h2>逐用例检查</h2><details><summary>clean_batch</summary><div class='body'><p>task_state <span class="badge ok">通过</span> data_quality <span class="badge ok">通过</span> result_correctness <span class="badge ok">通过</span> tool_coverage <span class="badge ok">通过</span> idempotency <span class="badge ok">通过</span> retry <span class="badge ok">通过</span> traceability <span class="badge ok">通过</span></p><pre>[]</pre></div></details><details><summary>missing_and_duplicate</summary><div class='body'><p>task_state <span class="badge ok">通过</span> data_quality <span class="badge ok">通过</span> result_correctness <span class="badge ok">通过</span> tool_coverage <span class="badge ok">通过</span> idempotency <span class="badge ok">通过</span> retry <span class="badge ok">通过</span> traceability <span class="badge ok">通过</span></p><pre>[
-  {
-    &quot;code&quot;: &quot;duplicate_id&quot;,
-    &quot;sample_id&quot;: &quot;s1&quot;,
-    &quot;detail&quot;: &quot;sample_id&quot;
-  },
-  {
-    &quot;code&quot;: &quot;missing_field&quot;,
-    &quot;sample_id&quot;: &quot;s3&quot;,
-    &quot;detail&quot;: &quot;label&quot;
-  }
-]</pre></div></details><details><summary>label_and_version_drift</summary><div class='body'><p>task_state <span class="badge ok">通过</span> data_quality <span class="badge ok">通过</span> result_correctness <span class="badge ok">通过</span> tool_coverage <span class="badge ok">通过</span> idempotency <span class="badge ok">通过</span> retry <span class="badge ok">通过</span> traceability <span class="badge ok">通过</span></p><pre>[
-  {
-    &quot;code&quot;: &quot;label_mismatch&quot;,
-    &quot;sample_id&quot;: &quot;s4&quot;,
-    &quot;detail&quot;: &quot;expected=negative&quot;
-  },
-  {
-    &quot;code&quot;: &quot;version_mismatch&quot;,
-    &quot;sample_id&quot;: &quot;s4&quot;,
-    &quot;detail&quot;: &quot;expected=v2&quot;
-  }
-]</pre></div></details><details><summary>transient_tool_failure</summary><div class='body'><p>task_state <span class="badge ok">通过</span> data_quality <span class="badge ok">通过</span> result_correctness <span class="badge ok">通过</span> tool_coverage <span class="badge ok">通过</span> idempotency <span class="badge ok">通过</span> retry <span class="badge ok">通过</span> traceability <span class="badge ok">通过</span></p><pre>[]</pre></div></details><details><summary>terminal_failure</summary><div class='body'><p>task_state <span class="badge ok">通过</span> result_correctness <span class="badge ok">通过</span></p><pre>[]</pre></div></details></main></body></html>
+</head><body><header><div class='eyebrow'>Agent Quality Lab · offline</div><h1>确定性离线评测报告</h1><p>任务状态、数据质量与结果正确性</p></header><main><h2>总体指标</h2><div class='cards'><div class="card"><span>检查通过</span><strong>30 / 30</strong></div><div class="card"><span>通过率</span><strong>100%</strong></div><div class="card"><span>问题精确率</span><strong>100%</strong></div><div class="card"><span>问题召回率</span><strong>100%</strong></div><div class="card"><span>任务完成率</span><strong>100%</strong></div><div class="card"><span>延迟 P95</span><strong>0.017 ms</strong></div></div><div class='note'>这是本地确定性流程评测，不包含真实模型推理。</div><h2>逐用例检查</h2><details><summary>clean_batch</summary><div class='body'><p>任务状态 <span class="badge ok">通过</span> 数据质量 <span class="badge ok">通过</span> 结果正确性 <span class="badge ok">通过</span> 工具覆盖 <span class="badge ok">通过</span> 重复提交一致性 <span class="badge ok">通过</span> 重试 <span class="badge ok">通过</span> 可追溯性 <span class="badge ok">通过</span></p><h3>检出问题</h3><p>无问题</p></div></details><details><summary>missing_and_duplicate</summary><div class='body'><p>任务状态 <span class="badge ok">通过</span> 数据质量 <span class="badge ok">通过</span> 结果正确性 <span class="badge ok">通过</span> 工具覆盖 <span class="badge ok">通过</span> 重复提交一致性 <span class="badge ok">通过</span> 重试 <span class="badge ok">通过</span> 可追溯性 <span class="badge ok">通过</span></p><h3>检出问题</h3><ul class='issue-list'><li>样本 ID 重复 · 样本 s1</li><li>缺少必填字段 · 样本 s3</li></ul></div></details><details><summary>label_and_version_drift</summary><div class='body'><p>任务状态 <span class="badge ok">通过</span> 数据质量 <span class="badge ok">通过</span> 结果正确性 <span class="badge ok">通过</span> 工具覆盖 <span class="badge ok">通过</span> 重复提交一致性 <span class="badge ok">通过</span> 重试 <span class="badge ok">通过</span> 可追溯性 <span class="badge ok">通过</span></p><h3>检出问题</h3><ul class='issue-list'><li>评论情绪与标签冲突 · 样本 s4</li><li>来源版本不一致 · 样本 s4</li></ul></div></details><details><summary>transient_tool_failure</summary><div class='body'><p>任务状态 <span class="badge ok">通过</span> 数据质量 <span class="badge ok">通过</span> 结果正确性 <span class="badge ok">通过</span> 工具覆盖 <span class="badge ok">通过</span> 重复提交一致性 <span class="badge ok">通过</span> 重试 <span class="badge ok">通过</span> 可追溯性 <span class="badge ok">通过</span></p><h3>检出问题</h3><p>无问题</p></div></details><details><summary>terminal_failure</summary><div class='body'><p>任务状态 <span class="badge ok">通过</span> 结果正确性 <span class="badge ok">通过</span></p><h3>检出问题</h3><p>无问题</p></div></details></main></body></html>

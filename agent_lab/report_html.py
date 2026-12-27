@@ -92,6 +92,24 @@ ISSUE_NAMES = {
     "version_mismatch": "来源版本不一致",
     "label_mismatch": "评论情绪与标签冲突",
 }
+LABEL_NAMES = {"positive": "正面", "negative": "负面"}
+OFFLINE_CHECK_NAMES = {
+    "task_state": "任务状态", "data_quality": "数据质量", "result_correctness": "结果正确性",
+    "tool_coverage": "工具覆盖", "idempotency": "重复提交一致性", "retry": "重试",
+    "traceability": "可追溯性",
+}
+
+
+def display_label(value: Any) -> str:
+    if value is None or value == "":
+        return "（缺失）"
+    return LABEL_NAMES.get(value, str(value))
+
+
+def issue_descriptions(issues: list | None) -> list[str] | str:
+    if issues is None:
+        return "旧报告未单独记录"
+    return [f"{ISSUE_NAMES.get(code, code)}（样本 {sample_id}）" for code, sample_id in issues]
 
 
 def issue_list(issues: list) -> str:
@@ -133,7 +151,7 @@ def input_table(batch: dict | None) -> str:
             "<tr>"
             f"<td>{esc(record.get('sample_id', '（缺失）'))}</td>"
             f"<td>{esc(record.get('text', '（缺失）'))}</td>"
-            f"<td>{esc(record.get('label', '（缺失）'))}</td>"
+            f"<td>{esc(display_label(record.get('label')))}</td>"
             f"<td>{esc(record.get('source_version', '（缺失）'))}</td>"
             "</tr>"
         )
@@ -167,7 +185,7 @@ def model_report(report: dict[str, Any]) -> str:
         width = max(2, round(elapsed / maximum * 100))
         rows.append(
             "<tr>"
-            f"<td>{esc(CASE_NAMES.get(row['case'], row['case']))}<div class='meta'>{esc(row['case'])}</div></td>"
+            f"<td>{esc(CASE_NAMES.get(row['case'], row['case']))}</td>"
             f"<td>{badge(row['status'] == 'succeeded', '成功', '失败')}</td>"
             f"<td>{badge(bool(row['exact_match']))}</td>"
             f"<td>{esc(row.get('retries', 0))}</td>"
@@ -176,10 +194,10 @@ def model_report(report: dict[str, Any]) -> str:
             "</tr>"
         )
         detail = {
-            "预期问题": row.get("expected", []),
-            "实际问题": row.get("predicted", []),
-            "程序规则结果": row.get("rule_findings", "旧报告未单独记录"),
-            "模型语义结果": row.get("model_findings", "旧报告未单独记录"),
+            "预期问题": issue_descriptions(row.get("expected", [])),
+            "实际问题": issue_descriptions(row.get("predicted", [])),
+            "程序规则结果": issue_descriptions(row.get("rule_findings")),
+            "模型语义结果": issue_descriptions(row.get("model_findings")),
             "首次错误": row.get("attempt_errors", []),
             "最终错误": row.get("error"),
             "工具轨迹": row.get("tool_trace", []),
@@ -195,7 +213,7 @@ def model_report(report: dict[str, Any]) -> str:
             "<h3>程序规则检查</h3><p class='explain'>代码按固定条件检查缺字段、重复 ID 和来源版本。</p>" + rule_html +
             "<h3>模型语义判断</h3><p class='explain'>模型判断评论情绪是否与已有标签明显冲突。</p>" + model_html +
             "<h3>最终检出问题</h3>" + issue_list(row.get("predicted", [])) +
-            f"<details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{pretty(detail)}</pre></div></details>"
+            f"<details><summary>查看补充信息与工具轨迹</summary><div class='body'><pre>{pretty(detail)}</pre></div></details>"
             "</div></details>"
         )
     note = (
@@ -216,7 +234,7 @@ def model_report(report: dict[str, Any]) -> str:
         "问题召回率：应检出的问题中找到了多少。延迟中位数：典型用例耗时；P95：95% 分位耗时，"
         "样本只有 5 组时等于最慢用例。Token 是模型输入和输出量。</p></div>"
         f"<div class='note'>{esc(note)} 样本数：{esc(report.get('case_count', len(cases)))}；"
-        f"工具执行方式：{esc(mode)}。</div>"
+        f"工具执行方式：{esc('程序编排' if mode == 'orchestrator' else '模型发起' if mode == 'model' else mode)}。</div>"
         "<section class='panel'><h2>逐用例结果</h2><div class='table-wrap'><table><thead><tr>"
         "<th>用例</th><th>任务状态</th><th>结果匹配</th><th>重试</th><th>耗时</th><th>输入 / 输出 token</th>"
         "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></section>"
@@ -242,11 +260,13 @@ def offline_report(report: dict[str, Any]) -> str:
     details = []
     for row in report["results"]:
         checks = " ".join(
-            f"{esc(name)} {badge(bool(passed))}" for name, passed in row["passed"].items()
+            f"{esc(OFFLINE_CHECK_NAMES.get(name, name))} {badge(bool(passed))}"
+            for name, passed in row["passed"].items()
         )
+        issues = [[item["code"], item["sample_id"]] for item in row.get("actual_issues", [])]
         details.append(
             f"<details><summary>{esc(row['case'])}</summary><div class='body'>"
-            f"<p>{checks}</p><pre>{pretty(row.get('actual_issues', []))}</pre></div></details>"
+            f"<p>{checks}</p><h3>检出问题</h3>{issue_list(issues)}</div></details>"
         )
     return (
         "<header><div class='eyebrow'>Agent Quality Lab · offline</div>"
