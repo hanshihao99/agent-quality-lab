@@ -33,7 +33,26 @@ DEEPSEEK_MODEL=deepseek-flash
 .venv/bin/python -m agent_lab.eval_model --deepseek --model deepseek-v4-pro
 ```
 
-该模式调用 DeepSeek 的 Responses API，结果写入 `reports/deepseek-<时间>.json`。也可通过环境变量设置 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`；环境变量优先于 `.env`。这是远程 API 评测，会产生服务费用；`--local` 仍通过本机 Ollama 运行，不读取 API Key。`.env` 和 `reports/` 已被 Git 忽略。接口与模型名参考 [DeepSeek Responses API](https://api-docs.deepseek.com/api/create-response/) 和 [模型列表](https://api-docs.deepseek.com/quick_start/pricing/)。
+该模式调用 DeepSeek 的 Responses API，结果写入 `reports/deepseek-<时间>.json`。也可通过环境变量设置 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL` 和 `DEEPSEEK_BASE_URL`；环境变量优先于 `.env`。远程 API 评测会产生服务费用。`.env` 和 `reports/` 已被 Git 忽略。接口与模型名参考 [DeepSeek Responses API](https://api-docs.deepseek.com/api/create-response/) 和 [模型列表](https://api-docs.deepseek.com/quick_start/pricing/)。
+
+### 用本地模型模拟带 API Key 的评测
+
+本机 Ollama 提供兼容的 `/v1/responses` 接口。项目附带一个仅监听 `127.0.0.1` 的代理，验证 Bearer Key 后将请求转发给 Ollama。先生成一个仅用于本地的随机 Key，例如 `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`，并在 `.env` 中设置：
+
+```dotenv
+DEEPSEEK_API_KEY=刚生成的本地Key
+DEEPSEEK_MODEL=deepseek-r1:8b
+DEEPSEEK_BASE_URL=http://127.0.0.1:8765/v1
+```
+
+在一个终端启动代理，另一个终端运行评测：
+
+```bash
+.venv/bin/python -m agent_lab.api_proxy
+.venv/bin/python -m agent_lab.eval_model --deepseek
+```
+
+以后切换到 DeepSeek 官方 API，停止本地代理，把 `.env` 中这三个值分别换成官方 Key、可用的 API 模型名和 `https://api.deepseek.com`，仍运行同一条 `--deepseek` 评测命令。Key 不能跨服务通用；本地 `deepseek-r1:8b` 与远端模型名也不同。本地兼容接口模拟的是认证与请求流程，评测分数仍反映本地模型的能力。本地模型较难稳定自主调用工具，因此本地 API 路径由程序执行确定性工具，报告标记 `tool_execution_mode=orchestrator`；远端路径仍由模型调用工具。无需模拟认证时，也可继续用 `--local` 直接评测 Ollama。
 
 接入真实 OpenAI API：
 

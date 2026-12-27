@@ -116,12 +116,8 @@ class ModelQualityAgent:
         try:
             for _ in range(self.max_tool_calls + 2):
                 response = self.client.responses.create(
-                    model=self.model,
-                    instructions=INSTRUCTIONS,
-                    input=history,
-                    tools=self.tools,
-                    text=self.answer_format,
-                    store=False,
+                    model=self.model, instructions=INSTRUCTIONS, input=history,
+                    tools=self.tools, text=self.answer_format, store=False,
                 )
                 if getattr(response, "status", "completed") != "completed":
                     raise ValueError(f"incomplete model response: {response.status}")

@@ -115,11 +115,36 @@ class MockResponses:
         return SimpleNamespace(status="completed", output=[], output_text=json.dumps(answer), usage=None)
 
 
-def deepseek_agent(model: str, api_key: str) -> ModelQualityAgent:
-    """Use DeepSeek's Responses endpoint with its documented tool and format fields."""
+def deepseek_agent(model: str, api_key: str, base_url: str = "https://api.deepseek.com") -> Any:
+    """Use a Responses-compatible endpoint with DeepSeek's tool and format fields."""
     from openai import OpenAI
 
-    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com", timeout=60, max_retries=1)
+    client = OpenAI(api_key=api_key, base_url=base_url, timeout=180, max_retries=1)
+    local_endpoint = base_url.startswith(("http://127.0.0.1:", "http://localhost:"))
+    if local_endpoint:
+        from agent_lab.local_agent import OllamaQualityAgent
+
+        def transport(payload: dict) -> dict:
+            response = client.responses.create(
+                model=model,
+                instructions=payload["messages"][0]["content"],
+                input=[payload["messages"][1]],
+                text={"format": {"type": "json_schema", "name": "local_quality", "schema": payload["format"]}},
+                max_output_tokens=2048,
+                extra_body={"think": False},
+                store=False,
+            )
+            usage = response.usage
+            output_tokens = getattr(usage, "output_tokens", 0) or 0
+            return {
+                "message": {"content": response.output_text},
+                "prompt_eval_count": getattr(usage, "input_tokens", 0) or 0,
+                "eval_count": output_tokens,
+                "done_reason": "length" if response.status == "incomplete" or
+                (not response.output_text and output_tokens >= 2048) else "stop",
+            }
+
+        return OllamaQualityAgent(model=model, transport=transport)
     tools = [{key: value for key, value in tool.items() if key != "strict"} for tool in FUNCTION_TOOLS]
     answer_format = {"format": {key: value for key, value in ANSWER_FORMAT["format"].items() if key != "strict"}}
     return ModelQualityAgent(model=model, client=client, tools=tools, answer_format=answer_format)
@@ -156,7 +181,7 @@ def main() -> None:
         api_key = setting("DEEPSEEK_API_KEY")
         if not api_key or api_key == "replace_with_your_key":
             parser.error("configure DEEPSEEK_API_KEY in .env or the environment for --deepseek")
-        agent = deepseek_agent(args.model, api_key)
+        agent = deepseek_agent(args.model, api_key, setting("DEEPSEEK_BASE_URL") or "https://api.deepseek.com")
     if args.local:
         from agent_lab.local_agent import OllamaQualityAgent
 

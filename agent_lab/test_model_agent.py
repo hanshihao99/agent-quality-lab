@@ -1,11 +1,17 @@
 import json
+import threading
 import unittest
+from http.server import ThreadingHTTPServer
 from types import SimpleNamespace
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from unittest.mock import patch
 
 import httpx
 from openai import OpenAI
 
 from agent_lab.eval_model import MockResponses, deepseek_agent, evaluate
+from agent_lab.api_proxy import OllamaProxyHandler
 from agent_lab.model_agent import ModelQualityAgent
 
 
@@ -17,6 +23,44 @@ BATCH = {
 
 
 class ModelAgentTests(unittest.TestCase):
+    def test_local_api_proxy_requires_key_and_forwards_responses(self):
+        handler = type("TestHandler", (OllamaProxyHandler,), {
+            "api_key": "local-test-key", "ollama_url": "http://127.0.0.1:11434",
+            "log_message": lambda self, *_: None,
+        })
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:{server.server_port}/v1/responses"
+        try:
+            with self.assertRaises(HTTPError) as error:
+                urlopen(Request(url, data=b"{}", method="POST"))
+            self.assertEqual(error.exception.code, 401)
+
+            class UpstreamResponse:
+                status = 200
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_):
+                    pass
+
+                def read(self):
+                    return b'{"output":[]}'
+
+            with patch("agent_lab.api_proxy.urlopen", return_value=UpstreamResponse()) as upstream:
+                request = Request(url, data=b'{"model":"deepseek-r1:8b"}', method="POST",
+                                  headers={"Authorization": "Bearer local-test-key"})
+                with urlopen(request) as response:
+                    self.assertEqual(json.load(response), {"output": []})
+                self.assertEqual(upstream.call_args.args[0].full_url,
+                                 "http://127.0.0.1:11434/v1/responses")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
     def test_deepseek_responses_round_trip(self):
         requests = []
 
@@ -55,6 +99,34 @@ class ModelAgentTests(unittest.TestCase):
         self.assertNotIn("strict", requests[0]["text"]["format"])
         self.assertEqual(len([item for item in requests[1]["input"]
                               if item.get("type") == "function_call_output"]), 2)
+
+    def test_local_key_mode_uses_responses_api_and_orchestrated_tools(self):
+        requests = []
+
+        def handler(request):
+            self.assertEqual(request.url.path, "/v1/responses")
+            self.assertEqual(request.headers["authorization"], "Bearer local-test-key")
+            requests.append(json.loads(request.content))
+            return httpx.Response(200, json={
+                "id": "resp_local", "object": "response", "created_at": 1,
+                "model": "deepseek-r1:8b", "status": "completed",
+                "output": [{"id": "msg_local", "type": "message", "role": "assistant", "status": "completed",
+                            "content": [{"type": "output_text", "text": '{"mismatched_sample_ids":[]}',
+                                         "annotations": []}]}],
+                "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+            })
+
+        client = OpenAI(api_key="local-test-key", base_url="http://127.0.0.1:8765/v1",
+                        http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+        with patch("openai.OpenAI", return_value=client):
+            agent = deepseek_agent("deepseek-r1:8b", "local-test-key", "http://127.0.0.1:8765/v1")
+        run = agent.run(BATCH)
+        self.assertEqual(run.status, "succeeded", run.error)
+        self.assertEqual(run.verdict, "pass")
+        self.assertTrue(all(item["source"] == "orchestrator" for item in run.trace))
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(requests[0]["text"]["format"]["type"], "json_schema")
+        self.assertNotIn("tools", requests[0])
 
     def test_official_sdk_sends_tool_outputs_to_responses_api(self):
         requests = []
