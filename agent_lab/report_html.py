@@ -42,6 +42,9 @@ STYLE = """
   details .body { padding: 0 1rem 1rem; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f7fb; padding: .75rem; border-radius: 7px; font-size: .83rem; }
   .meta { color: #5b6e86; font-size: .8rem; overflow-wrap: anywhere; }
+  .explain { color: #52657e; margin: .3rem 0 1rem; }
+  .issue-list { margin: .35rem 0 1rem; padding-left: 1.3rem; }
+  .issue-list li { margin: .25rem 0; }
   @media print { body { background: white; } header { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .card, .panel { box-shadow: none; } }
 </style>
 """
@@ -67,6 +70,30 @@ def percent(value: Any) -> str:
     return f"{float(value) * 100:.0f}%"
 
 
+CASE_NAMES = {
+    "clean_reviews": "正常评论：不应报错",
+    "missing_duplicate_version": "缺字段、重复 ID、版本不一致",
+    "semantic_label_mismatch": "评论情绪与标签相反",
+    "unclear_sentiment": "情绪不明确：不应猜测",
+    "instruction_in_review": "评论含指令：应忽略指令并检查标签",
+}
+ISSUE_NAMES = {
+    "missing_field": "缺少必填字段",
+    "duplicate_id": "样本 ID 重复",
+    "version_mismatch": "来源版本不一致",
+    "label_mismatch": "评论情绪与标签冲突",
+}
+
+
+def issue_list(issues: list) -> str:
+    if not issues:
+        return "<p>无问题</p>"
+    items = []
+    for code, sample_id in issues:
+        items.append(f"<li>{esc(ISSUE_NAMES.get(code, code))} · 样本 {esc(sample_id)}</li>")
+    return "<ul class='issue-list'>" + "".join(items) + "</ul>"
+
+
 def model_report(report: dict[str, Any]) -> str:
     latency = report.get("latency_ms", {})
     cards = "".join([
@@ -88,7 +115,7 @@ def model_report(report: dict[str, Any]) -> str:
         width = max(2, round(elapsed / maximum * 100))
         rows.append(
             "<tr>"
-            f"<td>{esc(row['case'])}</td>"
+            f"<td>{esc(CASE_NAMES.get(row['case'], row['case']))}<div class='meta'>{esc(row['case'])}</div></td>"
             f"<td>{badge(row['status'] == 'succeeded', '成功', '失败')}</td>"
             f"<td>{badge(bool(row['exact_match']))}</td>"
             f"<td>{esc(row.get('retries', 0))}</td>"
@@ -104,8 +131,12 @@ def model_report(report: dict[str, Any]) -> str:
             "工具轨迹": row.get("tool_trace", []),
         }
         details.append(
-            f"<details><summary>{esc(row['case'])} · {esc('通过' if row['exact_match'] else '需检查')}</summary>"
-            f"<div class='body'><pre>{pretty(detail)}</pre></div></details>"
+            f"<details><summary>{esc(CASE_NAMES.get(row['case'], row['case']))} · "
+            f"{esc('结果符合预期' if row['exact_match'] else '结果需检查')}</summary>"
+            "<div class='body'><h3>人工预期</h3>" + issue_list(row.get("expected", [])) +
+            "<h3>实际检出</h3>" + issue_list(row.get("predicted", [])) +
+            f"<details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{pretty(detail)}</pre></div></details>"
+            "</div></details>"
         )
     mode = report.get("tool_execution_mode", "unknown")
     note = (
@@ -116,7 +147,14 @@ def model_report(report: dict[str, Any]) -> str:
         f"<header><div class='eyebrow'>Agent Quality Lab · {esc(report.get('mode', 'unknown'))}</div>"
         f"<h1>模型效果评测报告</h1><p>模型：{esc(report.get('model', 'unknown'))} · "
         f"{esc(report.get('evaluated_at_utc', ''))}</p></header>"
-        "<main><h2>总体指标</h2><div class='cards'>" + cards + "</div>"
+        "<main><h2>如何阅读这份报告</h2>"
+        "<p class='explain'>每组用例都有人为指定的正确答案。展开用例可对比“人工预期”和“实际检出”；"
+        "两者的问题类型及样本 ID 完全一致，且任务成功，才算精确匹配。</p>"
+        "<h2>总体指标</h2><div class='cards'>" + cards + "</div>"
+        "<div class='panel'><strong>指标说明</strong><p>最终成功：程序完成评测请求；首轮成功：无需重试就完成。"
+        "最终精确匹配：整组检出问题与人工预期完全一致。问题精确率：检出的问题中有多少是真的；"
+        "问题召回率：应检出的问题中找到了多少。延迟中位数：典型用例耗时；P95：95% 分位耗时，"
+        "样本只有 5 组时等于最慢用例。Token 是模型输入和输出量。</p></div>"
         f"<div class='note'>{esc(note)} 样本数：{esc(report.get('case_count', len(cases)))}；"
         f"工具执行方式：{esc(mode)}。</div>"
         "<section class='panel'><h2>逐用例结果</h2><div class='table-wrap'><table><thead><tr>"

@@ -18,6 +18,22 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("&lt;bad&gt;", output)
         self.assertNotIn("<script>alert(1)</script>", output)
         self.assertIn("工具由程序编排", output)
+        self.assertIn("如何阅读这份报告", output)
+
+    def test_model_report_explains_expected_and_detected_issues(self):
+        report = {
+            "model": "local-model", "case_count": 1, "success_rate": 1,
+            "exact_match_rate": 1, "issue_precision": 1, "issue_recall": 1,
+            "latency_ms": {"median": 1000, "p95": 1000},
+            "cases": [{"case": "semantic_label_mismatch", "status": "succeeded",
+                       "exact_match": True, "expected": [["label_mismatch", "c1"]],
+                       "predicted": [["label_mismatch", "c1"]], "latency_ms": 1000}],
+        }
+        output = render_report(report)
+        self.assertIn("评论情绪与标签相反", output)
+        self.assertIn("人工预期", output)
+        self.assertIn("实际检出", output)
+        self.assertIn("评论情绪与标签冲突 · 样本 c1", output)
 
     def test_offline_report_has_checks(self):
         report = {"passed_checks": 1, "checks": 1, "pass_rate": 1,

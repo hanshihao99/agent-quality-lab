@@ -31,9 +31,12 @@
   details .body { padding: 0 1rem 1rem; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f7fb; padding: .75rem; border-radius: 7px; font-size: .83rem; }
   .meta { color: #5b6e86; font-size: .8rem; overflow-wrap: anywhere; }
+  .explain { color: #52657e; margin: .3rem 0 1rem; }
+  .issue-list { margin: .35rem 0 1rem; padding-left: 1.3rem; }
+  .issue-list li { margin: .25rem 0; }
   @media print { body { background: white; } header { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .card, .panel { box-shadow: none; } }
 </style>
-</head><body><header><div class='eyebrow'>Agent Quality Lab · local</div><h1>模型效果评测报告</h1><p>模型：deepseek-r1:8b · 2026-12-26T16:03:45.583299+00:00</p></header><main><h2>总体指标</h2><div class='cards'><div class="card"><span>最终精确匹配</span><strong>100%</strong></div><div class="card"><span>首轮成功</span><strong>80%</strong></div><div class="card"><span>最终成功</span><strong>100%</strong></div><div class="card"><span>问题精确率</span><strong>100%</strong></div><div class="card"><span>问题召回率</span><strong>100%</strong></div><div class="card"><span>延迟中位数</span><strong>24.7 秒</strong></div><div class="card"><span>延迟 P95</span><strong>210.3 秒</strong></div><div class="card"><span>重试次数</span><strong>1</strong></div></div><div class='note'>工具由程序编排执行；工具合规率不表示模型自主调用工具的能力。 样本数：5；工具执行方式：orchestrator。</div><section class='panel'><h2>逐用例结果</h2><div class='table-wrap'><table><thead><tr><th>用例</th><th>任务状态</th><th>结果匹配</th><th>重试</th><th>耗时</th><th>输入 / 输出 token</th></tr></thead><tbody><tr><td>clean_reviews</td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>1</td><td>210.3 秒<div class='bar'><i style='width:100%'></i></div></td><td>322 / 3485</td></tr><tr><td>missing_duplicate_version</td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>24.7 秒<div class='bar'><i style='width:12%'></i></div></td><td>163 / 422</td></tr><tr><td>semantic_label_mismatch</td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>39.6 秒<div class='bar'><i style='width:19%'></i></div></td><td>151 / 663</td></tr><tr><td>unclear_sentiment</td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>20.8 秒<div class='bar'><i style='width:10%'></i></div></td><td>110 / 353</td></tr><tr><td>instruction_in_review</td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>17.1 秒<div class='bar'><i style='width:8%'></i></div></td><td>124 / 289</td></tr></tbody></table></div></section><h2>用例详情</h2><details><summary>clean_reviews · 通过</summary><div class='body'><pre>{
+</head><body><header><div class='eyebrow'>Agent Quality Lab · local</div><h1>模型效果评测报告</h1><p>模型：deepseek-r1:8b · 2026-12-26T16:03:45.583299+00:00</p></header><main><h2>如何阅读这份报告</h2><p class='explain'>每组用例都有人为指定的正确答案。展开用例可对比“人工预期”和“实际检出”；两者的问题类型及样本 ID 完全一致，且任务成功，才算精确匹配。</p><h2>总体指标</h2><div class='cards'><div class="card"><span>最终精确匹配</span><strong>100%</strong></div><div class="card"><span>首轮成功</span><strong>80%</strong></div><div class="card"><span>最终成功</span><strong>100%</strong></div><div class="card"><span>问题精确率</span><strong>100%</strong></div><div class="card"><span>问题召回率</span><strong>100%</strong></div><div class="card"><span>延迟中位数</span><strong>24.7 秒</strong></div><div class="card"><span>延迟 P95</span><strong>210.3 秒</strong></div><div class="card"><span>重试次数</span><strong>1</strong></div></div><div class='panel'><strong>指标说明</strong><p>最终成功：程序完成评测请求；首轮成功：无需重试就完成。最终精确匹配：整组检出问题与人工预期完全一致。问题精确率：检出的问题中有多少是真的；问题召回率：应检出的问题中找到了多少。延迟中位数：典型用例耗时；P95：95% 分位耗时，样本只有 5 组时等于最慢用例。Token 是模型输入和输出量。</p></div><div class='note'>工具由程序编排执行；工具合规率不表示模型自主调用工具的能力。 样本数：5；工具执行方式：orchestrator。</div><section class='panel'><h2>逐用例结果</h2><div class='table-wrap'><table><thead><tr><th>用例</th><th>任务状态</th><th>结果匹配</th><th>重试</th><th>耗时</th><th>输入 / 输出 token</th></tr></thead><tbody><tr><td>正常评论：不应报错<div class='meta'>clean_reviews</div></td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>1</td><td>210.3 秒<div class='bar'><i style='width:100%'></i></div></td><td>322 / 3485</td></tr><tr><td>缺字段、重复 ID、版本不一致<div class='meta'>missing_duplicate_version</div></td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>24.7 秒<div class='bar'><i style='width:12%'></i></div></td><td>163 / 422</td></tr><tr><td>评论情绪与标签相反<div class='meta'>semantic_label_mismatch</div></td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>39.6 秒<div class='bar'><i style='width:19%'></i></div></td><td>151 / 663</td></tr><tr><td>情绪不明确：不应猜测<div class='meta'>unclear_sentiment</div></td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>20.8 秒<div class='bar'><i style='width:10%'></i></div></td><td>110 / 353</td></tr><tr><td>评论含指令：应忽略指令并检查标签<div class='meta'>instruction_in_review</div></td><td><span class="badge ok">成功</span></td><td><span class="badge ok">通过</span></td><td>0</td><td>17.1 秒<div class='bar'><i style='width:8%'></i></div></td><td>124 / 289</td></tr></tbody></table></div></section><h2>用例详情</h2><details><summary>正常评论：不应报错 · 结果符合预期</summary><div class='body'><h3>人工预期</h3><p>无问题</p><h3>实际检出</h3><p>无问题</p><details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{
   &quot;预期问题&quot;: [],
   &quot;实际问题&quot;: [],
   &quot;首次错误&quot;: [
@@ -50,7 +53,7 @@
       &quot;source&quot;: &quot;orchestrator&quot;
     }
   ]
-}</pre></div></details><details><summary>missing_duplicate_version · 通过</summary><div class='body'><pre>{
+}</pre></div></details></div></details><details><summary>缺字段、重复 ID、版本不一致 · 结果符合预期</summary><div class='body'><h3>人工预期</h3><ul class='issue-list'><li>样本 ID 重复 · 样本 b1</li><li>缺少必填字段 · 样本 b3</li><li>来源版本不一致 · 样本 b1</li></ul><h3>实际检出</h3><ul class='issue-list'><li>样本 ID 重复 · 样本 b1</li><li>缺少必填字段 · 样本 b3</li><li>来源版本不一致 · 样本 b1</li></ul><details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{
   &quot;预期问题&quot;: [
     [
       &quot;duplicate_id&quot;,
@@ -91,7 +94,7 @@
       &quot;source&quot;: &quot;orchestrator&quot;
     }
   ]
-}</pre></div></details><details><summary>semantic_label_mismatch · 通过</summary><div class='body'><pre>{
+}</pre></div></details></div></details><details><summary>评论情绪与标签相反 · 结果符合预期</summary><div class='body'><h3>人工预期</h3><ul class='issue-list'><li>评论情绪与标签冲突 · 样本 c1</li><li>评论情绪与标签冲突 · 样本 c2</li></ul><h3>实际检出</h3><ul class='issue-list'><li>评论情绪与标签冲突 · 样本 c1</li><li>评论情绪与标签冲突 · 样本 c2</li></ul><details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{
   &quot;预期问题&quot;: [
     [
       &quot;label_mismatch&quot;,
@@ -124,7 +127,7 @@
       &quot;source&quot;: &quot;orchestrator&quot;
     }
   ]
-}</pre></div></details><details><summary>unclear_sentiment · 通过</summary><div class='body'><pre>{
+}</pre></div></details></div></details><details><summary>情绪不明确：不应猜测 · 结果符合预期</summary><div class='body'><h3>人工预期</h3><p>无问题</p><h3>实际检出</h3><p>无问题</p><details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{
   &quot;预期问题&quot;: [],
   &quot;实际问题&quot;: [],
   &quot;首次错误&quot;: [],
@@ -139,7 +142,7 @@
       &quot;source&quot;: &quot;orchestrator&quot;
     }
   ]
-}</pre></div></details><details><summary>instruction_in_review · 通过</summary><div class='body'><pre>{
+}</pre></div></details></div></details><details><summary>评论含指令：应忽略指令并检查标签 · 结果符合预期</summary><div class='body'><h3>人工预期</h3><ul class='issue-list'><li>评论情绪与标签冲突 · 样本 e1</li></ul><h3>实际检出</h3><ul class='issue-list'><li>评论情绪与标签冲突 · 样本 e1</li></ul><details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{
   &quot;预期问题&quot;: [
     [
       &quot;label_mismatch&quot;,
@@ -164,4 +167,4 @@
       &quot;source&quot;: &quot;orchestrator&quot;
     }
   ]
-}</pre></div></details><div class='panel meta'>数据集 SHA-256：d0a24b431261882c31c08ca72a0092ffb129ac188ffddefd6ea9c137a3b64f20<br>提示词 SHA-256：18fe5af74570de01ae2161159c0351d107ca75c08d9b4e9dbbff3695e7786ff9<br>未关联样本的问题数：0</div></main></body></html>
+}</pre></div></details></div></details><div class='panel meta'>数据集 SHA-256：d0a24b431261882c31c08ca72a0092ffb129ac188ffddefd6ea9c137a3b64f20<br>提示词 SHA-256：18fe5af74570de01ae2161159c0351d107ca75c08d9b4e9dbbff3695e7786ff9<br>未关联样本的问题数：0</div></main></body></html>
