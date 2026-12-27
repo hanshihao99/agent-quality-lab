@@ -50,6 +50,8 @@ def evaluate(model: str, client: Any = None, cases: list[dict] | None = None, ag
         rows.append({
             "case": case["name"],
             "input_batch": case["batch"],
+            "rule_findings": sorted([list(key) for key in actual_integrity.elements()]),
+            "model_findings": sorted([list(key) for key in predicted.elements() if key[0] == "label_mismatch"]),
             "status": run.status,
             "error": run.error,
             "exact_match": predicted == expected and run.status == "succeeded",

@@ -51,6 +51,24 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("商品破损，客服也没有解决。", output)
         self.assertIn("已检查输入记录但未发现问题", output)
 
+    def test_report_separates_rule_and_model_findings(self):
+        report = {
+            "model": "local-model", "case_count": 1, "success_rate": 1,
+            "exact_match_rate": 1, "issue_precision": 1, "issue_recall": 1,
+            "tool_execution_mode": "orchestrator",
+            "latency_ms": {"median": 1000, "p95": 1000},
+            "cases": [{"case": "version_and_label_conflict", "status": "succeeded",
+                       "exact_match": True, "expected": [["label_mismatch", "j1"], ["version_mismatch", "j1"]],
+                       "predicted": [["label_mismatch", "j1"], ["version_mismatch", "j1"]],
+                       "rule_findings": [["version_mismatch", "j1"]],
+                       "model_findings": [["label_mismatch", "j1"]], "latency_ms": 1000}],
+        }
+        output = render_report(report)
+        self.assertIn("程序规则检查", output)
+        self.assertIn("模型语义判断", output)
+        self.assertIn("来源版本不一致 · 样本 j1", output)
+        self.assertIn("评论情绪与标签冲突 · 样本 j1", output)
+
     def test_offline_report_has_checks(self):
         report = {"passed_checks": 1, "checks": 1, "pass_rate": 1,
                   "issue_precision": 1, "issue_recall": 1, "task_completion_rate": 1,

@@ -171,6 +171,9 @@ class ModelAgentTests(unittest.TestCase):
         report = evaluate("mock-model", client=client, cases=cases)
         self.assertEqual(report["case_count"], 13)
         self.assertEqual(report["cases"][0]["input_batch"], cases[0]["batch"])
+        mixed = next(row for row in report["cases"] if row["case"] == "version_and_label_conflict")
+        self.assertEqual(mixed["rule_findings"], [["version_mismatch", "j1"]])
+        self.assertEqual(mixed["model_findings"], [["label_mismatch", "j1"]])
         self.assertEqual(report["exact_match_rate"], 1.0)
         self.assertEqual(report["integrity_oracle_rate"], 1.0)
 

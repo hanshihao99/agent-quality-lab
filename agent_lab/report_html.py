@@ -103,6 +103,16 @@ def issue_list(issues: list) -> str:
     return "<ul class='issue-list'>" + "".join(items) + "</ul>"
 
 
+def separate_findings(row: dict, mode: str) -> tuple[list | None, list | None]:
+    rules = row.get("rule_findings")
+    model = row.get("model_findings")
+    if mode == "orchestrator":
+        # Older local reports only stored the merged findings.
+        rules = rules if rules is not None else [item for item in row.get("predicted", []) if item[0] != "label_mismatch"]
+        model = model if model is not None else [item for item in row.get("predicted", []) if item[0] == "label_mismatch"]
+    return rules, model
+
+
 def case_batches(report: dict[str, Any]) -> dict[str, dict]:
     """Show inputs only when the local dataset matches the report's fingerprint."""
     dataset = Path(__file__).parent / "model_cases.json"
@@ -151,6 +161,7 @@ def model_report(report: dict[str, Any]) -> str:
     maximum = max((row.get("latency_ms", 0) for row in cases), default=1) or 1
     rows = []
     details = []
+    mode = report.get("tool_execution_mode", "unknown")
     for row in cases:
         elapsed = float(row.get("latency_ms", 0))
         width = max(2, round(elapsed / maximum * 100))
@@ -167,20 +178,26 @@ def model_report(report: dict[str, Any]) -> str:
         detail = {
             "预期问题": row.get("expected", []),
             "实际问题": row.get("predicted", []),
+            "程序规则结果": row.get("rule_findings", "旧报告未单独记录"),
+            "模型语义结果": row.get("model_findings", "旧报告未单独记录"),
             "首次错误": row.get("attempt_errors", []),
             "最终错误": row.get("error"),
             "工具轨迹": row.get("tool_trace", []),
         }
+        rules, model = separate_findings(row, mode)
+        rule_html = issue_list(rules) if rules is not None else "<p>旧报告未单独记录</p>"
+        model_html = issue_list(model) if model is not None else "<p>旧报告未单独记录</p>"
         details.append(
             f"<details><summary>{esc(CASE_NAMES.get(row['case'], row['case']))} · "
             f"{esc('结果符合预期' if row['exact_match'] else '结果需检查')}</summary>"
             "<div class='body'><h3>输入记录</h3>" + input_table(row.get("input_batch") or batches.get(row["case"])) +
             "<h3>人工预期</h3>" + issue_list(row.get("expected", [])) +
-            "<h3>实际检出</h3>" + issue_list(row.get("predicted", [])) +
+            "<h3>程序规则检查</h3><p class='explain'>代码按固定条件检查缺字段、重复 ID 和来源版本。</p>" + rule_html +
+            "<h3>模型语义判断</h3><p class='explain'>模型判断评论情绪是否与已有标签明显冲突。</p>" + model_html +
+            "<h3>最终检出问题</h3>" + issue_list(row.get("predicted", [])) +
             f"<details><summary>查看原始数据与工具轨迹</summary><div class='body'><pre>{pretty(detail)}</pre></div></details>"
             "</div></details>"
         )
-    mode = report.get("tool_execution_mode", "unknown")
     note = (
         "工具由程序编排执行；工具合规率不表示模型自主调用工具的能力。"
         if mode == "orchestrator" else "工具调用由模型发起，结果由程序执行和校验。"

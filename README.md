@@ -90,7 +90,7 @@ ollama pull deepseek-r1:8b
 .venv/bin/python -m agent_lab.report_html results/local-deepseek-r1-8b.json -o results/custom-report.html
 ```
 
-页面包含总体指标、逐用例输入记录、预期和实际问题、状态与耗时、重试错误及工具轨迹。空问题列表表示已检查输入但没有发现问题。新生成的 JSON 报告也保存每组输入，HTML 离线打开无需联网；文本已做 HTML 转义。
+页面包含总体指标、逐用例输入记录、人工预期、程序规则检查结果、模型语义判断结果、最终合并问题、状态与耗时、重试错误及工具轨迹。程序规则是代码按固定条件检查缺字段、重复 ID 和来源版本；模型负责评论情绪与标签是否明显冲突。空问题列表表示已检查输入但没有发现问题。新生成的 JSON 报告也分别保存规则和语义结果，HTML 离线打开无需联网；文本已做 HTML 转义。
 
 ## Agent 做什么
 
