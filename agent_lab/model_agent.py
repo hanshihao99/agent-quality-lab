@@ -91,7 +91,8 @@ def integrity_findings(batch: dict[str, Any]) -> list[dict[str, str]]:
 
 
 class ModelQualityAgent:
-    def __init__(self, model: str = "gpt-6-luna", client: Any = None, max_tool_calls: int = 4):
+    def __init__(self, model: str = "gpt-6-luna", client: Any = None, max_tool_calls: int = 4,
+                 tools: list[dict] | None = None, answer_format: dict | None = None):
         if client is None:
             api_key = setting("OPENAI_API_KEY")
             if not api_key or api_key == "replace_with_your_key":
@@ -102,6 +103,8 @@ class ModelQualityAgent:
         self.client = client
         self.model = model
         self.max_tool_calls = max_tool_calls
+        self.tools = tools if tools is not None else FUNCTION_TOOLS
+        self.answer_format = answer_format if answer_format is not None else ANSWER_FORMAT
 
     def run(self, batch: dict[str, Any]) -> ModelRun:
         QualityAgent._validate_batch(batch)
@@ -116,8 +119,8 @@ class ModelQualityAgent:
                     model=self.model,
                     instructions=INSTRUCTIONS,
                     input=history,
-                    tools=FUNCTION_TOOLS,
-                    text=ANSWER_FORMAT,
+                    tools=self.tools,
+                    text=self.answer_format,
                     store=False,
                 )
                 if getattr(response, "status", "completed") != "completed":

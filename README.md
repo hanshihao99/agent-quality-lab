@@ -16,6 +16,25 @@ python3 -m venv .venv
 
 `--mock` 只检验工具调用和评测程序，答案直接来自测试夹具，**不是模型效果成绩**。
 
+## DeepSeek API Key 评测
+
+在项目根目录创建 `.env`（已有文件时直接添加对应配置），填入 DeepSeek 平台的 API Key：
+
+```dotenv
+DEEPSEEK_API_KEY=你的DeepSeek_API_Key
+DEEPSEEK_MODEL=deepseek-flash
+```
+
+运行与本地 Ollama 相同的 5 组评测用例：
+
+```bash
+.venv/bin/python -m agent_lab.eval_model --deepseek
+# 或指定其他已开通的 DeepSeek API 模型
+.venv/bin/python -m agent_lab.eval_model --deepseek --model deepseek-v4-pro
+```
+
+该模式调用 DeepSeek 的 Responses API，结果写入 `reports/deepseek-<时间>.json`。也可通过环境变量设置 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`；环境变量优先于 `.env`。这是远程 API 评测，会产生服务费用；`--local` 仍通过本机 Ollama 运行，不读取 API Key。`.env` 和 `reports/` 已被 Git 忽略。接口与模型名参考 [DeepSeek Responses API](https://api-docs.deepseek.com/api/create-response/) 和 [模型列表](https://api-docs.deepseek.com/quick_start/pricing/)。
+
 接入真实 OpenAI API：
 
 ```bash

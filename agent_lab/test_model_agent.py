@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import httpx
 from openai import OpenAI
 
-from agent_lab.eval_model import MockResponses, evaluate
+from agent_lab.eval_model import MockResponses, deepseek_agent, evaluate
 from agent_lab.model_agent import ModelQualityAgent
 
 
@@ -17,6 +17,45 @@ BATCH = {
 
 
 class ModelAgentTests(unittest.TestCase):
+    def test_deepseek_responses_round_trip(self):
+        requests = []
+
+        def handler(request):
+            self.assertEqual(str(request.url), "https://api.deepseek.com/responses")
+            self.assertEqual(request.headers["authorization"], "Bearer test-deepseek-key")
+            body = json.loads(request.content)
+            requests.append(body)
+            if len(requests) == 1:
+                output = [
+                    {"id": f"fc_{name}", "type": "function_call", "name": name,
+                     "arguments": "{}", "call_id": f"call_{name}", "status": "completed"}
+                    for name in ("get_records", "check_integrity")
+                ]
+            else:
+                output = [{"id": "msg_1", "type": "message", "role": "assistant", "status": "completed",
+                           "content": [{"type": "output_text", "text": '{"verdict":"pass","summary":"ok","issues":[]}',
+                                        "annotations": []}]}]
+            return httpx.Response(200, json={
+                "id": f"resp_{len(requests)}", "object": "response", "created_at": 1,
+                "model": "deepseek-flash", "status": "completed", "output": output,
+                "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+            })
+
+        client = OpenAI(api_key="test-deepseek-key", base_url="https://api.deepseek.com",
+                        http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+        agent = deepseek_agent("deepseek-flash", "test-deepseek-key")
+        agent.client = client
+        run = agent.run(BATCH)
+        self.assertEqual(run.status, "succeeded", run.error)
+        self.assertEqual([item["tool"] for item in run.trace], ["get_records", "check_integrity"])
+        self.assertEqual((run.input_tokens, run.output_tokens), (20, 10))
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(requests[0]["model"], "deepseek-flash")
+        self.assertNotIn("strict", requests[0]["tools"][0])
+        self.assertNotIn("strict", requests[0]["text"]["format"])
+        self.assertEqual(len([item for item in requests[1]["input"]
+                              if item.get("type") == "function_call_output"]), 2)
+
     def test_official_sdk_sends_tool_outputs_to_responses_api(self):
         requests = []
 

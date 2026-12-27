@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from agent_lab.config import setting
-from agent_lab.model_agent import INSTRUCTIONS, ModelQualityAgent, integrity_findings
+from agent_lab.model_agent import ANSWER_FORMAT, FUNCTION_TOOLS, INSTRUCTIONS, ModelQualityAgent, integrity_findings
 
 
 DATASET = Path(__file__).parent / "model_cases.json"
@@ -115,18 +115,35 @@ class MockResponses:
         return SimpleNamespace(status="completed", output=[], output_text=json.dumps(answer), usage=None)
 
 
+def deepseek_agent(model: str, api_key: str) -> ModelQualityAgent:
+    """Use DeepSeek's Responses endpoint with its documented tool and format fields."""
+    from openai import OpenAI
+
+    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com", timeout=60, max_retries=1)
+    tools = [{key: value for key, value in tool.items() if key != "strict"} for tool in FUNCTION_TOOLS]
+    answer_format = {"format": {key: value for key, value in ANSWER_FORMAT["format"].items() if key != "strict"}}
+    return ModelQualityAgent(model=model, client=client, tools=tools, answer_format=answer_format)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate data-quality Agent model effects")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--live", action="store_true", help="Call OpenAI API using OPENAI_API_KEY")
     mode.add_argument("--mock", action="store_true", help="Test the evaluation harness without API calls")
     mode.add_argument("--local", action="store_true", help="Call a local Ollama model without an API key")
+    mode.add_argument("--deepseek", action="store_true", help="Call DeepSeek API using DEEPSEEK_API_KEY")
     parser.add_argument("--model", default=None)
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--output", type=Path, help="Save JSON report at this path")
     parser.add_argument("--min-exact", type=float, default=0.8)
     args = parser.parse_args()
-    args.model = args.model or ("deepseek-r1:8b" if args.local else setting("OPENAI_MODEL") or "gpt-6-luna")
+    if args.model is None:
+        if args.local:
+            args.model = "deepseek-r1:8b"
+        elif args.deepseek:
+            args.model = setting("DEEPSEEK_MODEL") or "deepseek-flash"
+        else:
+            args.model = setting("OPENAI_MODEL") or "gpt-6-luna"
     cases = json.loads(DATASET.read_text(encoding="utf-8"))
     client = None
     agent = None
@@ -135,6 +152,11 @@ def main() -> None:
         client = SimpleNamespace(responses=MockResponses(gold))
     if args.live and (not setting("OPENAI_API_KEY") or setting("OPENAI_API_KEY") == "replace_with_your_key"):
         parser.error("configure OPENAI_API_KEY in .env or the environment for --live")
+    if args.deepseek:
+        api_key = setting("DEEPSEEK_API_KEY")
+        if not api_key or api_key == "replace_with_your_key":
+            parser.error("configure DEEPSEEK_API_KEY in .env or the environment for --deepseek")
+        agent = deepseek_agent(args.model, api_key)
     if args.local:
         from agent_lab.local_agent import OllamaQualityAgent
 
@@ -149,7 +171,7 @@ def main() -> None:
         if args.model not in installed:
             parser.error(f"model {args.model} is not installed; run: ollama pull {args.model}")
     report = evaluate(args.model, client=client, cases=cases, agent=agent)
-    report["mode"] = "local" if args.local else "mock" if args.mock else "live"
+    report["mode"] = "local" if args.local else "deepseek" if args.deepseek else "mock" if args.mock else "live"
     output = args.output or Path("reports") / f"{report['mode']}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
